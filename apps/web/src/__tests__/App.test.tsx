@@ -51,6 +51,27 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.scrollTo = () => {};
+    if (typeof window.ResizeObserver === "undefined") {
+      class ResizeObserverStub {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+      window.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+      globalThis.ResizeObserver = window.ResizeObserver;
+    }
+    if (typeof window.IntersectionObserver === "undefined") {
+      class IntersectionObserverStub {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+        takeRecords() {
+          return [];
+        }
+      }
+      window.IntersectionObserver = IntersectionObserverStub as unknown as typeof IntersectionObserver;
+      globalThis.IntersectionObserver = window.IntersectionObserver;
+    }
     window.history.replaceState(null, "", "/");
     window.location.hash = "";
   });
@@ -58,9 +79,14 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
   it("renders the Landing Page with core value proposition and authentication CTA", () => {
     render(<App />);
 
-    expect(screen.getAllByText(/Developer Career Intelligence/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Developer Career Intelligence/i)).toBeNull();
+    expect(screen.getByRole("button", { name: /SkillTwin home/i })).toBeDefined();
     expect(screen.getByText(/Understand your skills/i)).toBeDefined();
     expect(screen.getByText(/Quantify your actual skills with evidence/i)).toBeDefined();
+    expect(screen.getAllByRole("button", { name: /How it works/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /Capabilities/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /Verification/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /^FAQ$/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: /Sign In/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: /Get Started/i }).length).toBeGreaterThan(0);
     expect(screen.getByTestId("landing-footer")).toBeDefined();
@@ -68,6 +94,18 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
     expect(screen.getByTestId("footer-terms-link")).toBeDefined();
     expect(screen.getByTestId("footer-cookies-link")).toBeDefined();
     expect(screen.getByTestId("footer-ai-policy-link")).toBeDefined();
+
+    // Interactive hero role switcher & verification tier filter
+    fireEvent.click(screen.getByRole("tab", { name: /Backend API/i }));
+    expect(screen.getByText(/Staff Backend Engineer/i)).toBeDefined();
+
+    fireEvent.click(screen.getByRole("tab", { name: /^Gap$/i }));
+    expect(screen.getAllByText(/Automated Testing/i).length).toBeGreaterThan(0);
+
+    // FAQ accordion toggle
+    const githubFaq = screen.getByRole("button", { name: /write access to my GitHub/i });
+    fireEvent.click(githubFaq);
+    expect(screen.getByText(/held in memory only/i)).toBeDefined();
   });
 
   it("navigates to Privacy Policy and Terms of Service from the Landing Page footer without hash in URL", async () => {

@@ -17,7 +17,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = "" }) => {
       aria-pressed={isDark}
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
       data-testid="theme-toggle-btn"
-      className={`relative inline-flex h-8 w-8 items-center justify-center rounded-md border border-border-subtle bg-surface-canvas text-content-secondary hover:bg-surface-muted hover:text-content-primary hover:border-border-strong focus:outline-none focus:ring-2 focus:ring-brand-blue/30 transition-[background-color,border-color,color] duration-150 ${className}`}
+      className={`relative inline-flex h-8 w-8 items-center justify-center rounded-md border border-border-subtle bg-surface-canvas text-content-secondary hover:bg-surface-muted hover:text-content-primary hover:border-border-strong hover:-translate-y-px hover:shadow-[var(--shadow-btn-hover)] active:translate-y-0 motion-reduce:transform-none focus:outline-none focus:ring-2 focus:ring-brand-blue/30 transition-[background-color,border-color,color,box-shadow,transform] duration-200 ${className}`}
     >
       <span className="sr-only">{isDark ? "Switch to light mode" : "Switch to dark mode"}</span>
       <Sun

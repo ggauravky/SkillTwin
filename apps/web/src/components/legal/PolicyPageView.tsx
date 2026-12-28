@@ -1,5 +1,6 @@
 import React from "react";
-import { ArrowLeft, Terminal, ShieldCheck, FileText, Cookie, Cpu } from "lucide-react";
+import { ArrowLeft, ShieldCheck, FileText, Cookie, Cpu } from "lucide-react";
+import { SkillTwinLogo } from "../common/SkillTwinLogo.js";
 import { ThemeToggle } from "../common/ThemeToggle.js";
 import { Button } from "../common/Button.js";
 
@@ -175,12 +176,7 @@ export const PolicyPageView: React.FC<PolicyPageViewProps> = ({
               onClick={() => onNavigate("landing")}
               className="flex items-center gap-2.5 text-content-primary hover:opacity-80 transition-opacity"
             >
-              <div className="w-7 h-7 rounded-sm bg-brand-blue flex items-center justify-center text-white shrink-0">
-                <Terminal size={15} strokeWidth={1.5} />
-              </div>
-              <span className="text-base font-semibold tracking-tight">
-                Skill<span className="text-brand-blue">Twin</span>
-              </span>
+              <SkillTwinLogo size="sm" />
             </button>
 
             <button

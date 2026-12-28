@@ -1,5 +1,6 @@
 import React from "react";
-import { ArrowLeft, Terminal } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { SkillTwinLogo } from "../common/SkillTwinLogo.js";
 import { ClerkAuthPanel } from "./ClerkAuthPanel.js";
 import { ThemeToggle } from "../common/ThemeToggle.js";
 import { useClerkRuntime } from "../../context/ClerkRuntimeContext.js";
@@ -23,12 +24,7 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigate }) => {
               onClick={() => onNavigate("landing")}
               className="flex items-center gap-2 text-content-primary hover:opacity-80 transition-opacity"
             >
-              <div className="w-7 h-7 rounded-sm bg-brand-blue flex items-center justify-center text-white">
-                <Terminal size={15} strokeWidth={1.5} />
-              </div>
-              <span className="text-base font-semibold tracking-tight">
-                Skill<span className="text-brand-blue">Twin</span>
-              </span>
+              <SkillTwinLogo size="sm" />
             </button>
             <button
               type="button"
