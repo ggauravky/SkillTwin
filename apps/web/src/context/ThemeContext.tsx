@@ -118,7 +118,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setThemeState(next);
       window.setTimeout(() => {
         root.classList.remove("theme-transitioning");
-      }, 320);
+      }, 580);
     },
     []
   );

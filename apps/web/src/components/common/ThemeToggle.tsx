@@ -24,7 +24,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = "" }) => {
         size={16}
         strokeWidth={1.5}
         aria-hidden="true"
-        className={`absolute transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`absolute transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] ${
           isDark ? "scale-100 rotate-0 opacity-100" : "scale-75 -rotate-45 opacity-0"
         }`}
       />
@@ -32,7 +32,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = "" }) => {
         size={16}
         strokeWidth={1.5}
         aria-hidden="true"
-        className={`absolute transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`absolute transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] ${
           isDark ? "scale-75 rotate-45 opacity-0" : "scale-100 rotate-0 opacity-100"
         }`}
       />

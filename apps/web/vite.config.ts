@@ -24,6 +24,11 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    resolve: {
+      alias: {
+        "@": path.resolve(__dirname, "./src"),
+      },
+    },
     define: {
       ...(!isTest && publishableKey && !(webEnv.VITE_CLERK_PUBLISHABLE_KEY || "").trim()
         ? { "import.meta.env.VITE_CLERK_PUBLISHABLE_KEY": JSON.stringify(publishableKey) }
