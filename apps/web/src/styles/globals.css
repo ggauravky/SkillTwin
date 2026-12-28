@@ -251,6 +251,9 @@ code, pre, .font-mono {
     height: 100vh;
     overflow-y: auto;
     z-index: 30;
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .main-wrapper {
@@ -266,12 +269,43 @@ code, pre, .font-mono {
     top: 0;
     bottom: 0;
     left: 0;
-    width: 280px;
+    width: 272px;
+    max-width: 85vw;
     background: var(--bg-sidebar);
     border-right: 1px solid var(--border-subtle);
+    display: flex;
     flex-direction: column;
     z-index: 50;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.12);
+    transform: translateX(-100%);
+    opacity: 0.96;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 280ms;
+    will-change: transform;
+  }
+
+  .sidebar.sidebar-open {
+    transform: translateX(0);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @media (max-width: 767px) {
+    .sidebar,
+    .sidebar.sidebar-open {
+      transition: none;
+    }
   }
 }
 
@@ -397,12 +431,13 @@ code, pre, .font-mono {
 
 .top-bar {
   height: 56px;
-  padding: 0 16px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-canvas);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   position: sticky;
   top: 0;
   z-index: 20;

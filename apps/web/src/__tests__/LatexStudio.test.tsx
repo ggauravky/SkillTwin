@@ -2,8 +2,9 @@ import React from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { LatexStudioView } from "../components/latex/LatexStudioView.js";
+import { buildEditedResumeDraft } from "../lib/resumeDraft.js";
 import * as apiClient from "../api/client.js";
-import type { ResumeExtraction } from "@skilltwin/contracts";
+import type { JobSpecificTailoredResume, ResumeExtraction } from "@skilltwin/contracts";
 
 const testResume: ResumeExtraction = {
   id: "test-res-01",
@@ -144,5 +145,104 @@ describe("LatexStudioView Component", () => {
     // Change margin
     fireEvent.change(marginSelect, { target: { value: "compact" } });
     expect(textarea.value).toContain("Compact Margins");
+  });
+
+  it("supports visual resume editing, AI rewrite, and preserves synced LaTeX", async () => {
+    const onDraftChange = vi.fn();
+    vi.spyOn(apiClient, "rewriteResumeDraft").mockResolvedValueOnce({
+      resume: {
+        ...testResume,
+        profile: { ...testResume.profile, summary: "Tailored Principal Systems Architect." },
+      },
+      engineUsed: "deterministic-fallback",
+      changesSummary: ["Tailored summary for target role."],
+      cached: false,
+    });
+
+    render(<LatexStudioView resume={testResume} onDraftChange={onDraftChange} />);
+
+    // Update name inside Visual Editor
+    const nameInput = screen.getByTestId("input-profile-name") as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: "Sarah Updated" } });
+
+    expect(onDraftChange).toHaveBeenCalled();
+    const textarea = screen.getByTestId("latex-editor-textarea") as HTMLTextAreaElement;
+    expect(textarea.value).toContain("Sarah Updated");
+
+    // Click AI Rewrite
+    fireEvent.click(screen.getByTestId("ai-rewrite-btn"));
+    await waitFor(() => {
+      expect(apiClient.rewriteResumeDraft).toHaveBeenCalled();
+    });
+    expect(textarea.value).toContain("Tailored Principal Systems Architect.");
+  });
+
+  it("buildEditedResumeDraft merges custom edits and summary into exportable draft", () => {
+    const tailored = {
+      id: "tailor-1",
+      masterResumeId: testResume.id,
+      selectedJobId: "job-1",
+      targetRole: "Staff Engineer",
+      company: "Acme",
+      alignmentSummary: {
+        headline: "Strong match",
+        matchScoreOriginal: 65,
+        matchScoreTailored: 85,
+        skillsPrioritizedCount: 1,
+        projectsPrioritizedCount: 1,
+        bulletsImprovedCount: 1,
+        irrelevantItemsDeemphasizedCount: 0,
+        missingEvidenceCount: 0,
+        keyStrategicReasons: [],
+        detailedRationale: "",
+      },
+      prioritizedSkills: [
+        {
+          id: "sk-1",
+          skill: "Kubernetes",
+          category: "DevOps",
+          status: "core_priority",
+          relevanceScore: 95,
+          reason: "Required",
+          inMaster: true,
+          inJobRequired: true,
+          inJobPreferred: false,
+          highlightTag: "MATCHED",
+          decision: "accepted",
+        },
+      ],
+      prioritizedProjects: [],
+      tailoredBullets: [
+        {
+          id: "bul-1",
+          experienceRole: "Lead Systems Architect",
+          experienceCompany: "Cyberdyne Systems",
+          originalBullet: "Architected distributed resilience microservices.",
+          tailoredBullet: "Scaled distributed Kubernetes microservices.",
+          status: "improved",
+          reason: "Match JD",
+          targetedRequirement: "Kubernetes",
+          truthCheckNote: "Verified",
+          highlightTag: "MATCHED",
+          decision: "accepted",
+        },
+      ],
+      deemphasizedContent: [],
+      missingEvidenceNotices: [],
+      tailoredSummary: "Default tailored summary",
+      truthfulGuarantees: [],
+      createdAt: "2026-12-28T00:00:00.000Z",
+    } as unknown as JobSpecificTailoredResume;
+
+    const merged = buildEditedResumeDraft(testResume, tailored, {
+      acceptedIds: new Set(["sk-1", "bul-1"]),
+      rejectedIds: new Set(),
+      customEdits: { "bul-1": "Custom user-edited Kubernetes bullet" },
+      customSummary: "Custom user-edited summary",
+    });
+
+    expect(merged.profile.summary).toBe("Custom user-edited summary");
+    expect(merged.skillsClaimed).toEqual(["Kubernetes"]);
+    expect(merged.experience[0].bullets).toEqual(["Custom user-edited Kubernetes bullet"]);
   });
 });

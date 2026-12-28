@@ -855,6 +855,35 @@ export async function getLatexStatus(): Promise<any> {
 }
 
 /**
+ * Visual Resume Studio: AI Rewrite draft tailored to target JD (Gemini Free Tier + Deterministic Fallback)
+ */
+export async function rewriteResumeDraft(params: {
+  resume: ResumeExtraction;
+  job?: JobExtraction | null;
+  instruction?: string;
+}): Promise<{
+  resume: ResumeExtraction;
+  engineUsed: "gemini-api" | "deterministic-fallback";
+  changesSummary: string[];
+  cached: boolean;
+}> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/optimizer/rewrite-resume`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify(params),
+  });
+
+  const body = await response.json();
+  if (!response.ok || body.status === "error") {
+    throw new ApiError(body.message || "Failed to tailor resume draft.", body.code, response.status);
+  }
+  return body.data;
+}
+
+/**
  * Clerk-backed Authentication & Developer Profile APIs
  */
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useAuth, useUser, useClerk } from "@clerk/react";
 import { Shell } from "./components/layout/Shell.js";
 import { useClerkRuntime } from "./context/ClerkRuntimeContext.js";
@@ -25,6 +25,7 @@ import {
   clearWorkspaceSnapshot,
   loadWorkspaceSnapshot,
   saveWorkspaceSnapshot,
+  type SavedLatexEditorState,
 } from "./lib/workspaceCache.js";
 import {
   uploadResumeFile,
@@ -81,23 +82,33 @@ import {
   type SafeUser,
 } from "@skilltwin/contracts";
 
-const extractPublicUsername = (hash: string): string => {
-  const clean = hash.replace(/^#\/?/, "").split("?")[0].trim();
-  if (clean.startsWith("@")) {
-    return clean.slice(1);
+const extractPublicUsername = (pathname: string, hash = ""): string => {
+  const pathClean = pathname.replace(/^\/+|\/+$/g, "").split("?")[0].trim();
+  if (pathClean.startsWith("@")) {
+    return pathClean.slice(1);
   }
-  if (clean.startsWith("p/")) {
-    return clean.slice(2);
+  if (pathClean.startsWith("p/")) {
+    return pathClean.slice(2);
   }
-  if (clean.startsWith("twin/")) {
-    return clean.slice(5);
+  if (pathClean.startsWith("twin/")) {
+    return pathClean.slice(5);
+  }
+
+  const hashClean = hash.replace(/^#\/?/, "").split("?")[0].trim();
+  if (hashClean.startsWith("@")) {
+    return hashClean.slice(1);
+  }
+  if (hashClean.startsWith("p/")) {
+    return hashClean.slice(2);
+  }
+  if (hashClean.startsWith("twin/")) {
+    return hashClean.slice(5);
   }
   return "";
 };
 
-const parseHash = (hash: string, activeScreen?: ActiveScreen): ActiveScreen => {
-  const raw = hash.replace(/^#\/?/, "").split("?")[0].toLowerCase().trim();
-  const clean = raw.split("#")[0].trim();
+const parseRouteSegment = (rawSegment: string, activeScreen?: ActiveScreen): ActiveScreen => {
+  const clean = rawSegment.replace(/^[/#]+/, "").split("?")[0].split("#")[0].toLowerCase().trim();
   if (clean.startsWith("@") || clean.startsWith("p/") || clean.startsWith("twin/")) {
     return "public_twin";
   }
@@ -187,58 +198,60 @@ const parseHash = (hash: string, activeScreen?: ActiveScreen): ActiveScreen => {
   }
 };
 
-const screenToHash = (screen: ActiveScreen): string => {
+const screenToPath = (screen: ActiveScreen, publicHandle?: string): string => {
   switch (screen) {
     case "landing":
-      return "#/";
+      return "/";
     case "login":
-      return "#/login";
+      return "/login";
     case "signup":
-      return "#/signup";
+      return "/signup";
     case "profile":
-      return "#/profile";
+      return "/profile";
     case "settings":
-      return "#/settings";
+      return "/settings";
     case "dashboard":
-      return "#/dashboard";
+      return "/dashboard";
     case "resume":
     case "resume_upload":
-      return "#/resume";
+      return "/resume";
     case "resume_view":
-      return "#/resume-view";
+      return "/resume-view";
     case "skills":
     case "skill_matrix":
-      return "#/skills";
+      return "/skills";
     case "job_analysis":
     case "jd_analysis":
-      return "#/job-analysis";
+      return "/job-analysis";
     case "jd_upload":
-      return "#/job-upload";
+      return "/job-upload";
     case "gap_analysis":
-      return "#/gap-analysis";
+      return "/gap-analysis";
     case "recommendations":
     case "resume_improvement":
-      return "#/recommendations";
+      return "/recommendations";
     case "tailored_resume":
-      return "#/tailored-resume";
+      return "/tailored-resume";
     case "interview_simulator":
-      return "#/interview-simulator";
+      return "/interview-simulator";
     case "project_recommendations":
-      return "#/projects";
+      return "/projects";
     case "evidence":
-      return "#/evidence";
+      return "/evidence";
     case "latex_studio":
-      return "#/latex-studio";
+      return "/latex-studio";
     case "privacy":
-      return "#/privacy";
+      return "/privacy";
     case "terms":
-      return "#/terms";
+      return "/terms";
     case "cookies":
-      return "#/cookies";
+      return "/cookies";
     case "ai_policy":
-      return "#/ai-policy";
-    case "public_twin":
-      return "#/";
+      return "/ai-policy";
+    case "public_twin": {
+      const cleanHandle = (publicHandle || "").trim().replace(/^@+/, "");
+      return cleanHandle ? `/@${cleanHandle}` : "/";
+    }
   }
 };
 
@@ -247,8 +260,8 @@ const parseLocation = (
   hash: string,
   activeScreen?: ActiveScreen
 ): ActiveScreen => {
-  const hashClean = hash.replace(/^#\/?/, "").split("?")[0].toLowerCase().trim();
-  if (hashClean.startsWith("@") || hashClean.startsWith("p/") || hashClean.startsWith("twin/")) {
+  const pathUser = extractPublicUsername(pathname, "");
+  if (pathUser) {
     return "public_twin";
   }
 
@@ -264,38 +277,45 @@ const parseLocation = (
     return "signup";
   }
 
+  const hashClean = hash.replace(/^#\/?/, "").split("?")[0].toLowerCase().trim();
   if (hashClean) {
-    return parseHash(hash, activeScreen);
+    return parseRouteSegment(hashClean, activeScreen);
   }
 
   if (normalizedPath !== "/") {
-    return parseHash(`#/${normalizedPath.replace(/^\/+/, "")}`, activeScreen);
+    return parseRouteSegment(normalizedPath.slice(1), activeScreen);
   }
 
   return "landing";
 };
 
-function syncBrowserUrlForScreen(screen: ActiveScreen, replace = false): void {
+function syncBrowserUrlForScreen(
+  screen: ActiveScreen,
+  replace = false,
+  publicHandle?: string
+): void {
   if (typeof window === "undefined") return;
   try {
     if (screen === "login") {
-      if (!window.location.pathname.toLowerCase().startsWith("/login")) {
+      const normalized = window.location.pathname.toLowerCase();
+      if (!normalized.startsWith("/login") || window.location.hash) {
         const search = window.location.search || "";
         window.history[replace ? "replaceState" : "pushState"](null, "", `/login${search}`);
       }
       return;
     }
     if (screen === "signup") {
-      if (!window.location.pathname.toLowerCase().startsWith("/signup")) {
+      const normalized = window.location.pathname.toLowerCase();
+      if (!normalized.startsWith("/signup") || window.location.hash) {
         const search = window.location.search || "";
         window.history[replace ? "replaceState" : "pushState"](null, "", `/signup${search}`);
       }
       return;
     }
 
-    const targetHash = screenToHash(screen);
-    if (window.location.pathname !== "/" || window.location.hash !== targetHash) {
-      window.history[replace ? "replaceState" : "pushState"](null, "", `/${targetHash}`);
+    const targetPath = screenToPath(screen, publicHandle);
+    if (window.location.pathname !== targetPath || window.location.hash) {
+      window.history[replace ? "replaceState" : "pushState"](null, "", targetPath);
     }
   } catch {
     // Ignore in restricted environments
@@ -310,16 +330,28 @@ export const App: React.FC = () => {
   const { signOut, openUserProfile } = useClerk();
   const [initialCache] = useState(() => loadWorkspaceSnapshot());
   const [currentUser, setCurrentUser] = useState<SafeUser | null>(() => initialCache?.currentUser ?? null);
+  const currentUserRef = useRef<SafeUser | null>(currentUser);
+  currentUserRef.current = currentUser;
   const [authLoading, setAuthLoading] = useState<boolean>(
     () => (hasClerkKey || isResolvingKey) && !initialCache?.currentUser
   );
-  const [currentScreen, setCurrentScreen] = useState<ActiveScreen>(() =>
-    typeof window !== "undefined"
-      ? parseLocation(window.location.pathname, window.location.hash)
-      : "landing"
-  );
+  const [currentScreen, setCurrentScreen] = useState<ActiveScreen>(() => {
+    if (typeof window === "undefined") {
+      return initialCache?.currentUser ? "dashboard" : "landing";
+    }
+    const parsed = parseLocation(window.location.pathname, window.location.hash);
+    if (
+      initialCache?.currentUser &&
+      (parsed === "landing" || parsed === "login" || parsed === "signup")
+    ) {
+      return "dashboard";
+    }
+    return parsed;
+  });
   const [publicUsername, setPublicUsername] = useState<string>(() =>
-    extractPublicUsername(typeof window !== "undefined" ? window.location.hash : "")
+    typeof window !== "undefined"
+      ? extractPublicUsername(window.location.pathname, window.location.hash)
+      : ""
   );
   const [resume, setResume] = useState<ResumeExtraction | null>(() => initialCache?.resume ?? null);
   const [matrix, setMatrix] = useState<SkillMatrix | null>(() => initialCache?.matrix ?? null);
@@ -328,6 +360,8 @@ export const App: React.FC = () => {
   const [gapReport, setGapReport] = useState<GapAnalysisReport | null>(() => initialCache?.gapReport ?? null);
   const [optimization, setOptimization] = useState<ResumeOptimizationReport | null>(() => initialCache?.optimization ?? null);
   const [tailoredResume, setTailoredResume] = useState<JobSpecificTailoredResume | null>(() => initialCache?.tailoredResume ?? null);
+  const [editedResumeDraft, setEditedResumeDraft] = useState<ResumeExtraction | null>(() => initialCache?.editedResumeDraft ?? null);
+  const [savedLatexState, setSavedLatexState] = useState<SavedLatexEditorState | null>(() => initialCache?.savedLatexState ?? null);
   const [readinessReport, setReadinessReport] = useState<CareerReadinessReport | null>(() => initialCache?.readinessReport ?? null);
   const [interviewSession, setInterviewSession] = useState<InterviewSessionState | null>(() => initialCache?.interviewSession ?? null);
   const [interviewHistory, setInterviewHistory] = useState<InterviewHistoryItem[]>(() => initialCache?.interviewHistory ?? []);
@@ -473,6 +507,8 @@ export const App: React.FC = () => {
       gapReport,
       optimization,
       tailoredResume,
+      editedResumeDraft,
+      savedLatexState,
       readinessReport,
       interviewSession,
       interviewHistory,
@@ -491,6 +527,8 @@ export const App: React.FC = () => {
     gapReport,
     optimization,
     tailoredResume,
+    editedResumeDraft,
+    savedLatexState,
     readinessReport,
     interviewSession,
     interviewHistory,
@@ -514,36 +552,56 @@ export const App: React.FC = () => {
     ].includes(screen);
   };
 
-  // Route protection
+  // Route protection: unauthenticated users cannot open workspace screens;
+  // authenticated users cannot return to landing, login, or signup.
   useEffect(() => {
     if (authLoading) return;
 
     if (!currentUser && !isPublicScreen(currentScreen)) {
       setCurrentScreen("login");
       syncBrowserUrlForScreen("login", true);
-    } else if (currentUser && (currentScreen === "login" || currentScreen === "signup")) {
+    } else if (
+      currentUser &&
+      (currentScreen === "landing" || currentScreen === "login" || currentScreen === "signup")
+    ) {
       setCurrentScreen("dashboard");
       syncBrowserUrlForScreen("dashboard", true);
     }
   }, [currentUser, currentScreen, authLoading]);
 
-  // Synchronize URL if user opened #/login or #/signup so Clerk path routing matches /login or /signup
+  // Keep browser URL normalized without hash (#)
   useEffect(() => {
-    if (currentScreen === "login" || currentScreen === "signup") {
+    if (currentScreen === "public_twin") {
+      syncBrowserUrlForScreen("public_twin", true, publicUsername || currentUser?.username || "");
+    } else if (currentScreen === "login" || currentScreen === "signup" || (typeof window !== "undefined" && window.location.hash)) {
       syncBrowserUrlForScreen(currentScreen, true);
     }
-  }, [currentScreen]);
+  }, [currentScreen, publicUsername, currentUser?.username]);
 
-  // Hash & path client routing synchronization
+  // Clean History API path routing synchronization (normalizes legacy #/ URLs too)
   useEffect(() => {
     const syncFromLocation = () => {
       if (typeof window !== "undefined") {
         const { pathname, hash } = window.location;
-        setCurrentScreen((prev) => parseLocation(pathname, hash, prev));
-        const userSlug = extractPublicUsername(hash);
+        const userSlug = extractPublicUsername(pathname, hash);
         if (userSlug) {
           setPublicUsername(userSlug);
         }
+
+        setCurrentScreen((prev) => {
+          const parsed = parseLocation(pathname, hash, prev);
+          if (
+            currentUserRef.current &&
+            (parsed === "landing" || parsed === "login" || parsed === "signup")
+          ) {
+            syncBrowserUrlForScreen("dashboard", true);
+            return "dashboard";
+          }
+          if (hash) {
+            syncBrowserUrlForScreen(parsed, true, userSlug);
+          }
+          return parsed;
+        });
       }
     };
 
@@ -562,7 +620,7 @@ export const App: React.FC = () => {
   }, []);
 
   const handleNavigate = (screen: ActiveScreen) => {
-    const resolved: ActiveScreen =
+    let resolved: ActiveScreen =
       screen === "resume"
         ? "resume_upload"
         : screen === "skills"
@@ -572,6 +630,13 @@ export const App: React.FC = () => {
         : screen === "recommendations"
         ? "resume_improvement"
         : screen;
+
+    if (
+      currentUserRef.current &&
+      (resolved === "landing" || resolved === "login" || resolved === "signup")
+    ) {
+      resolved = "dashboard";
+    }
 
     if (resolved === "gap_analysis" && matrix && job && !gapReport) {
       handleRunGapAnalysis();
@@ -585,8 +650,18 @@ export const App: React.FC = () => {
       handleRunJobTailoring();
       return;
     }
+    const nextPublicSlug =
+      resolved === "public_twin" && typeof window !== "undefined"
+        ? extractPublicUsername(window.location.pathname, window.location.hash) ||
+          publicUsername ||
+          currentUserRef.current?.username ||
+          ""
+        : undefined;
+    if (nextPublicSlug) {
+      setPublicUsername(nextPublicSlug);
+    }
     setCurrentScreen(resolved);
-    syncBrowserUrlForScreen(resolved, false);
+    syncBrowserUrlForScreen(resolved, false, nextPublicSlug);
 
     if (typeof window !== "undefined") {
       try {
@@ -599,7 +674,7 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleReset = () => {
+  const resetWorkspaceData = () => {
     clearWorkspaceSnapshot();
     setResume(null);
     setMatrix(null);
@@ -608,6 +683,8 @@ export const App: React.FC = () => {
     setGapReport(null);
     setOptimization(null);
     setTailoredResume(null);
+    setEditedResumeDraft(null);
+    setSavedLatexState(null);
     setReadinessReport(null);
     setInterviewSession(null);
     setInterviewHistory([]);
@@ -618,28 +695,30 @@ export const App: React.FC = () => {
     setGithubUsername("");
     setGithubToken("");
     setApiError(null);
-    if (!currentUser) {
+  };
+
+  const handleReset = () => {
+    resetWorkspaceData();
+    if (!currentUserRef.current) {
       setCurrentScreen("landing");
-      if (typeof window !== "undefined") {
-        try {
-          window.location.hash = "#/";
-        } catch {
-          // Ignore
-        }
-      }
+      syncBrowserUrlForScreen("landing", true);
+    } else {
+      setCurrentScreen("dashboard");
+      syncBrowserUrlForScreen("dashboard", true);
     }
   };
 
   const handleLogout = async () => {
-    clearWorkspaceSnapshot();
+    resetWorkspaceData();
     try {
       await signOut();
     } catch (err) {
       console.error("Logout error:", err);
     }
+    currentUserRef.current = null;
     setCurrentUser(null);
-    handleReset();
-    handleNavigate("landing");
+    setCurrentScreen("landing");
+    syncBrowserUrlForScreen("landing", true);
   };
 
   const handleUploadResumeFile = async (file: File) => {
@@ -650,6 +729,8 @@ export const App: React.FC = () => {
       const result = await uploadResumeFile(file);
       setResume(result.resume);
       setMatrix(result.matrix);
+      setEditedResumeDraft(null);
+      setSavedLatexState(null);
       setLoading(false);
       setCurrentScreen("resume_upload");
     } catch (err: any) {
@@ -666,6 +747,8 @@ export const App: React.FC = () => {
       const result = await uploadResumeText(fileName, text);
       setResume(result.resume);
       setMatrix(result.matrix);
+      setEditedResumeDraft(null);
+      setSavedLatexState(null);
       setLoading(false);
       setCurrentScreen("resume_upload");
     } catch (err: any) {
@@ -1199,6 +1282,11 @@ export const App: React.FC = () => {
           selectedJob={job}
           onNavigate={handleNavigate}
           onRecomputeTailoring={handleRunJobTailoring}
+          onOpenInEditor={(draft) => {
+            setEditedResumeDraft(draft);
+            setSavedLatexState(null);
+            handleNavigate("latex_studio");
+          }}
         />
       )}
 
@@ -1250,7 +1338,12 @@ export const App: React.FC = () => {
         <LatexStudioView
           resume={resume}
           tailoredResume={tailoredResume}
-          initialTexSource={""}
+          job={job}
+          editedDraft={editedResumeDraft}
+          savedLatexState={savedLatexState}
+          initialTexSource=""
+          onDraftChange={(draft) => setEditedResumeDraft(draft)}
+          onSaveLatexState={(state) => setSavedLatexState(state)}
           onNavigate={(screen) => handleNavigate(screen as ActiveScreen)}
         />
       )}

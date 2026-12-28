@@ -191,7 +191,15 @@ app.use((_request, response) => {
 
 const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => {
   logger.error(error);
-  response.status(500).json({ error: "Internal server error" });
+  const message =
+    error instanceof Error && error.message
+      ? error.message
+      : "Internal server error";
+  response.status(500).json({
+    status: "error",
+    error: "Internal server error",
+    message,
+  });
 };
 
 app.use(errorHandler);

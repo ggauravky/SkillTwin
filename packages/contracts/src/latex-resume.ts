@@ -202,6 +202,13 @@ export function escapeLatex(text: string): string {
     .replace(/>/g, "\\textgreater{}");
 }
 
+function sanitizeLatexHrefUrl(url: string): string {
+  return (url || "")
+    .trim()
+    .replace(/%/g, "\\%")
+    .replace(/#/g, "\\#");
+}
+
 function getFontPreamble(font: LatexFontId = "computer-modern"): string {
   switch (font) {
     case "helvetica":
@@ -269,14 +276,14 @@ export function generateLatexFromResume(
   // Contact links
   const contactParts: string[] = [];
   if (location) contactParts.push(location);
-  if (email) contactParts.push(`\\href{mailto:${email}}{\\underline{${escapeLatex(email)}}}`);
+  if (email) contactParts.push(`\\href{mailto:${sanitizeLatexHrefUrl(email)}}{\\underline{${escapeLatex(email)}}}`);
   if (linkedin) {
     const cleanLi = linkedin.replace(/^https?:\/\/(www\.)?/, "");
-    contactParts.push(`\\href{${linkedin}}{\\underline{${escapeLatex(cleanLi)}}}`);
+    contactParts.push(`\\href{${sanitizeLatexHrefUrl(linkedin)}}{\\underline{${escapeLatex(cleanLi)}}}`);
   }
   if (github) {
     const cleanGh = github.replace(/^https?:\/\/(www\.)?/, "");
-    contactParts.push(`\\href{${github}}{\\underline{${escapeLatex(cleanGh)}}}`);
+    contactParts.push(`\\href{${sanitizeLatexHrefUrl(github)}}{\\underline{${escapeLatex(cleanGh)}}}`);
   }
   const contactLine = contactParts.join(" $|$ ");
 
@@ -348,7 +355,7 @@ ${experienceBlocks}
       const techStack = (proj.technologies || []).map(escapeLatex).join(", ");
       const ghUrl = proj.githubUrl || "";
       const pTitle = ghUrl
-        ? `\\textbf{${pName}} $|$ \\emph{${techStack}} $|$ \\href{${ghUrl}}{\\underline{Repository}}`
+        ? `\\textbf{${pName}} $|$ \\emph{${techStack}} $|$ \\href{${sanitizeLatexHrefUrl(ghUrl)}}{\\underline{Repository}}`
         : `\\textbf{${pName}} $|$ \\emph{${techStack}}`;
 
       const rawBullets = (proj.bullets && proj.bullets.length > 0)
@@ -418,8 +425,7 @@ ${educationBlocks}
     templateComment = "% Template: Minimalist ATS (Swiss Typography, Sans-Serif, High Readability)";
     headerBlock = `%----------MINIMALIST HEADING----------
 \\begin{flushleft}
-    {\\Huge \\textbf{${name}}} \\\\ \\vspace{2pt}
-    \\small ${contactLine}
+    {\\Huge \\textbf{${name}}}${contactLine ? ` \\\\ \\vspace{2pt}\n    \\small ${contactLine}` : ""}
 \\end{flushleft}`;
     sectionFormat = `\\titleformat{\\section}{
   \\vspace{-3pt}\\bfseries\\raggedright\\small\\uppercase
@@ -428,8 +434,7 @@ ${educationBlocks}
     templateComment = "% Template: Executive Standard (Leadership Focus, Scope & Core Competencies)";
     headerBlock = `%----------EXECUTIVE HEADING----------
 \\begin{center}
-    {\\Huge \\textbf{\\scshape ${name}}} \\\\ \\vspace{2pt}
-    \\small ${contactLine}
+    {\\Huge \\textbf{\\scshape ${name}}}${contactLine ? ` \\\\ \\vspace{2pt}\n    \\small ${contactLine}` : ""}
 \\end{center}`;
     summarySection = `
 %-----------EXECUTIVE SUMMARY-----------
@@ -445,12 +450,21 @@ ${educationBlocks}
     templateComment = "% Template: Jake's Resume (Single-Column, Machine-Readable Unicode)";
     headerBlock = `%----------HEADING----------
 \\begin{center}
-    \\textbf{\\Huge \\scshape ${name}} \\\\ \\vspace{1pt}
-    \\small ${contactLine}
+    \\textbf{\\Huge \\scshape ${name}}${contactLine ? ` \\\\ \\vspace{1pt}\n    \\small ${contactLine}` : ""}
 \\end{center}`;
     sectionFormat = `\\titleformat{\\section}{
   \\vspace{-4pt}\\scshape\\raggedright\\large
 }{}{0em}{}[\\color{black}\\titlerule \\vspace{-5pt}]`;
+  }
+
+  // Also include Professional Summary in non-executive templates if candidate supplied one
+  if (templateId !== "executive-standard" && profile.summary && profile.summary.trim().length > 0) {
+    summarySection = `
+%-----------SUMMARY-----------
+\\section{Summary}
+\\small{${escapeLatex(profile.summary.trim())}}
+\\vspace{2pt}
+`;
   }
 
   // Assemble full LaTeX source code
@@ -469,7 +483,7 @@ ${getFontPreamble(font)}
 \\usepackage[empty]{fullpage}
 \\usepackage{titlesec}
 \\usepackage{marvosym}
-\\usepackage[usenames,dvipsnames]{color}
+\\usepackage[dvipsnames]{xcolor}
 \\usepackage{verbatim}
 \\usepackage{enumitem}
 \\usepackage[hidelinks]{hyperref}

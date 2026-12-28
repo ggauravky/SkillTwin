@@ -70,9 +70,9 @@ const RootWithClerk: React.FC = () => {
       appearance={clerkAppearance}
       signInUrl="/login"
       signUpUrl="/signup"
-      signInFallbackRedirectUrl="/#/dashboard"
-      signUpFallbackRedirectUrl="/#/dashboard"
-      afterSignOutUrl="/#/"
+      signInFallbackRedirectUrl="/dashboard"
+      signUpFallbackRedirectUrl="/dashboard"
+      afterSignOutUrl="/"
       routerPush={(to) => navigateApp(to, false)}
       routerReplace={(to) => navigateApp(to, true)}
     >

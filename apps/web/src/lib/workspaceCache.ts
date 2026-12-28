@@ -8,6 +8,9 @@ import type {
   JobAnalysis,
   JobExtraction,
   JobSpecificTailoredResume,
+  LatexFontId,
+  LatexMargin,
+  LatexTemplateId,
   ProjectBlueprint,
   ProjectRecommendationReport,
   ResumeExtraction,
@@ -15,6 +18,14 @@ import type {
   SafeUser,
   SkillMatrix,
 } from "@skilltwin/contracts";
+
+export interface SavedLatexEditorState {
+  texCode: string;
+  templateId: LatexTemplateId;
+  font: LatexFontId;
+  margin: LatexMargin;
+  resumeId?: string;
+}
 
 export const WORKSPACE_CACHE_KEY = "skilltwin_workspace_cache_v1";
 const WORKSPACE_CACHE_VERSION = 1;
@@ -31,6 +42,8 @@ export interface WorkspaceSnapshot {
   gapReport: GapAnalysisReport | null;
   optimization: ResumeOptimizationReport | null;
   tailoredResume: JobSpecificTailoredResume | null;
+  editedResumeDraft?: ResumeExtraction | null;
+  savedLatexState?: SavedLatexEditorState | null;
   readinessReport: CareerReadinessReport | null;
   interviewSession: InterviewSessionState | null;
   interviewHistory: InterviewHistoryItem[];

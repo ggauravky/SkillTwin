@@ -49,6 +49,7 @@ import type { SafeUser } from "@skilltwin/contracts";
 
 describe("SkillTwin Clean Production Shell & UI Views", () => {
   beforeEach(() => {
+    window.localStorage.clear();
     window.scrollTo = () => {};
     window.history.replaceState(null, "", "/");
     window.location.hash = "";
@@ -69,24 +70,30 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
     expect(screen.getByTestId("footer-ai-policy-link")).toBeDefined();
   });
 
-  it("navigates to Privacy Policy and Terms of Service from the Landing Page footer", async () => {
+  it("navigates to Privacy Policy and Terms of Service from the Landing Page footer without hash in URL", async () => {
     render(<App />);
 
     fireEvent.click(screen.getByTestId("footer-privacy-link"));
     await waitFor(() => {
       expect(screen.getByTestId("policy-page-privacy")).toBeDefined();
       expect(screen.getByRole("heading", { name: /Privacy Policy/i })).toBeDefined();
+      expect(window.location.pathname).toBe("/privacy");
+      expect(window.location.hash).toBe("");
     });
 
     fireEvent.click(screen.getByRole("button", { name: /Terms of Service/i }));
     await waitFor(() => {
       expect(screen.getByTestId("policy-page-terms")).toBeDefined();
       expect(screen.getByRole("heading", { name: /Terms of Service/i })).toBeDefined();
+      expect(window.location.pathname).toBe("/terms");
+      expect(window.location.hash).toBe("");
     });
 
     fireEvent.click(screen.getByTestId("policy-back-home-btn"));
     await waitFor(() => {
       expect(screen.getByText(/Understand your skills/i)).toBeDefined();
+      expect(window.location.pathname).toBe("/");
+      expect(window.location.hash).toBe("");
     });
   });
 
@@ -363,5 +370,105 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
 
     expect(screen.getByText(/LaTeX Resume Studio/i)).toBeDefined();
     expect(screen.getByRole("button", { name: /Sync From Profile/i })).toBeDefined();
+  });
+
+  it("redirects authenticated user from root/landing directly to clean /dashboard URL", async () => {
+    window.localStorage.setItem(
+      "skilltwin_workspace_cache_v1",
+      JSON.stringify({
+        version: 1,
+        clerkId: "user_logged_in",
+        currentUser: {
+          id: "u-auth-1",
+          clerkId: "user_logged_in",
+          username: "devuser",
+          email: "dev@skilltwin.dev",
+          name: "Dev User",
+          role: "USER",
+          profile: {
+            targetRole: "Full Stack Engineer",
+            experienceLevel: "Senior",
+            publicTwinEnabled: false,
+            showSkillMatrix: true,
+            showProjectCitations: true,
+            showGithubEvidence: true,
+            showContactEmail: false,
+          },
+          createdAt: "2026-12-28T00:00:00.000Z",
+        },
+        resume: null,
+        matrix: null,
+        job: null,
+        jobAnalysis: null,
+        gapReport: null,
+        optimization: null,
+        tailoredResume: null,
+        readinessReport: null,
+        interviewSession: null,
+        interviewHistory: [],
+        projectRecommendations: null,
+        activeBlueprint: null,
+        githubReport: null,
+        analyzedRepositories: [],
+        githubUsername: "",
+        updatedAt: Date.now(),
+      })
+    );
+
+    window.history.replaceState(null, "", "/");
+    render(<App />);
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/dashboard");
+      expect(window.location.hash).toBe("");
+    });
+
+    // Clicking sidebar brand logo while signed in should never go to landing
+    const brandButton = document.querySelector("button.brand-title");
+    if (brandButton) {
+      fireEvent.click(brandButton);
+    }
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/dashboard");
+      expect(screen.queryByText(/Understand your skills/i)).toBeNull();
+    });
+
+    window.localStorage.clear();
+  });
+
+  it("shows live PDF preview when user selects a PDF resume in ResumeUploadView", () => {
+    const createObjectUrlSpy = vi.fn().mockReturnValue("blob:http://localhost/mock-resume.pdf");
+    const revokeObjectUrlSpy = vi.fn();
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = createObjectUrlSpy;
+    URL.revokeObjectURL = revokeObjectUrlSpy;
+
+    try {
+      const onUploadFile = vi.fn();
+      render(
+        <ResumeUploadView
+          currentResume={null}
+          onUploadFile={onUploadFile}
+          onUploadText={vi.fn()}
+          onNavigate={vi.fn()}
+          loading={false}
+        />
+      );
+
+      const input = document.getElementById("resume-file-input") as HTMLInputElement;
+      const pdfFile = new File(["%PDF-1.4 sample"], "my_resume.pdf", { type: "application/pdf" });
+      fireEvent.change(input, { target: { files: [pdfFile] } });
+
+      expect(onUploadFile).toHaveBeenCalledWith(pdfFile);
+      expect(createObjectUrlSpy).toHaveBeenCalledWith(pdfFile);
+      expect(screen.getByTestId("uploaded-resume-preview")).toBeDefined();
+      const iframe = screen.getByTestId("uploaded-pdf-preview-iframe") as HTMLIFrameElement;
+      expect(iframe.src).toContain("blob:http://localhost/mock-resume.pdf");
+    } finally {
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+    }
   });
 });

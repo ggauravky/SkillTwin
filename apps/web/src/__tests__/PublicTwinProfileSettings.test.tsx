@@ -181,7 +181,8 @@ describe("Phase 4: Public Verified Twin Profile Settings in ProfileView", () => 
     // Click Copy Link
     const copyBtn = screen.getByTestId("copy-twin-link-btn");
     fireEvent.click(copyBtn);
-    expect(writeTextMock).toHaveBeenCalledWith(expect.stringContaining("#/@alexdev"));
+    expect(writeTextMock).toHaveBeenCalledWith(expect.stringContaining("/@alexdev"));
+    expect(writeTextMock).not.toHaveBeenCalledWith(expect.stringContaining("#/"));
 
     // Click Preview Dossier
     const previewBtn = screen.getByTestId("preview-twin-btn");
