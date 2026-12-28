@@ -218,5 +218,18 @@ describe("Phase 2: Resume Intelligence Pipeline", () => {
       expect(response.body.data.resume.fileType).toBe("txt");
       expect(response.body.data.resume.profile.name).toBe("Alex Chen");
     });
+
+    it("successfully processes a subsequent resume upload for the same user without immutable _id conflict", async () => {
+      const secondResponse = await request(app)
+        .post("/api/v1/resumes/upload")
+        .attach("resume", Buffer.from(sampleDeveloperResume.replace("Alex Chen", "Alex Second")), {
+          filename: "alex_resume_v2.txt",
+          contentType: "text/plain",
+        });
+
+      expect(secondResponse.status).toBe(201);
+      expect(secondResponse.body.status).toBe("success");
+      expect(secondResponse.body.data.resume.fileName).toBe("alex_resume_v2.txt");
+    });
   });
 });

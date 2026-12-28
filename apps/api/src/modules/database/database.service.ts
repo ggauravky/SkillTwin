@@ -96,7 +96,8 @@ export class InMemoryCollection<T extends { _id: string }> implements ICollectio
       }
     }
 
-    const merged = { ...existing, ...update, updatedAt: new Date() };
+    const { _id: _ignoredId, ...safeUpdate } = update as any;
+    const merged = { ...existing, ...safeUpdate, updatedAt: new Date() };
     this.items.set(existing._id, merged as T);
     return true;
   }
@@ -161,8 +162,9 @@ class MongoCollectionWrapper<T extends { _id: string }> implements ICollection<T
   }
 
   async updateOne(filter: Partial<T>, update: Partial<T>): Promise<boolean> {
+    const { _id: _ignoredId, ...safeUpdate } = update as any;
     const res = await this.col.updateOne(filter as any, {
-      $set: { ...update, updatedAt: new Date() },
+      $set: { ...safeUpdate, updatedAt: new Date() },
     } as any);
     return res.matchedCount > 0;
   }

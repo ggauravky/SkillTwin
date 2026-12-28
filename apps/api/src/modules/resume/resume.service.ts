@@ -65,6 +65,8 @@ export class ResumeService {
     });
 
     const resumeId = `resume-${crypto.randomUUID()}`;
+    const rawEmail = typeof aiData.profile.email === "string" ? aiData.profile.email.trim() : "";
+    const safeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) ? rawEmail : undefined;
 
     // 3. Build ResumeExtraction conforming to contracts
     const resumeData: ResumeExtraction = {
@@ -74,22 +76,26 @@ export class ResumeService {
       fileSizeBytes: doc.fileSizeBytes,
       rawText: doc.rawText,
       profile: {
-        name: aiData.profile.name,
-        email: aiData.profile.email,
-        phone: aiData.profile.phone,
-        location: aiData.profile.location,
-        githubUrl: aiData.profile.githubUrl,
-        linkedinUrl: aiData.profile.linkedinUrl,
-        portfolioUrl: aiData.profile.portfolioUrl,
-        summary: aiData.profile.summary,
+        name: aiData.profile.name?.trim() || undefined,
+        email: safeEmail,
+        phone: aiData.profile.phone?.trim() || undefined,
+        location: aiData.profile.location?.trim() || undefined,
+        githubUrl: aiData.profile.githubUrl?.trim() || undefined,
+        linkedinUrl: aiData.profile.linkedinUrl?.trim() || undefined,
+        portfolioUrl: aiData.profile.portfolioUrl?.trim() || undefined,
+        summary: aiData.profile.summary?.trim() || undefined,
         yearsOfExperienceEstimate: aiData.profile.yearsOfExperienceEstimate,
       },
       skillsClaimed: claimedSkills,
-      projects: aiData.projects,
-      experience: aiData.experience,
-      education: aiData.education,
-      certifications: aiData.certifications,
-      achievements: aiData.achievements,
+      projects: (aiData.projects || []).filter((p) => p.name && p.name.trim().length > 0),
+      experience: (aiData.experience || []).filter(
+        (e) => e.company && e.company.trim().length > 0 && e.role && e.role.trim().length > 0
+      ),
+      education: (aiData.education || []).filter(
+        (ed) => ed.institution && ed.institution.trim().length > 0 && ed.degree && ed.degree.trim().length > 0
+      ),
+      certifications: (aiData.certifications || []).filter((c) => c.name && c.name.trim().length > 0),
+      achievements: aiData.achievements || [],
       parsedAt: new Date().toISOString(),
     };
 

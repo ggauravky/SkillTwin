@@ -111,7 +111,15 @@ export class ResumeRepository {
 
     const existing = await dbService.skillProfiles.findOne({ userId });
     if (existing) {
-      await dbService.skillProfiles.updateOne({ userId }, doc);
+      await dbService.skillProfiles.updateOne(
+        { userId },
+        {
+          resumeId: doc.resumeId,
+          skills: doc.skills,
+          matrix: doc.matrix,
+          updatedAt: new Date(),
+        }
+      );
     } else {
       await dbService.skillProfiles.insertOne(doc);
     }

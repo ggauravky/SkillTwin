@@ -84,6 +84,40 @@ optimizerRouter.get("/:id", (req: Request, res: Response) => {
 });
 
 /**
+ * POST /api/v1/optimizer/rewrite-resume
+ * Rewrites an editable ResumeExtraction draft against an optional target JobDescription
+ * using Gemini API (free tier) with Redis cache and deterministic fallback.
+ */
+optimizerRouter.post("/rewrite-resume", async (req: Request, res: Response) => {
+  try {
+    const { resume, resumeId, job, jobId, instruction } = req.body || {};
+
+    const result = await optimizerService.rewriteResumeDraftForJob(
+      {
+        resume,
+        resumeId,
+        job,
+        jobId,
+        instruction,
+      },
+      req.userId
+    );
+
+    res.status(200).json({
+      status: "success",
+      data: result,
+    });
+  } catch (err: any) {
+    const isNotFound = err.message?.includes("not found");
+    res.status(isNotFound ? 404 : 400).json({
+      status: "error",
+      code: isNotFound ? "NOT_FOUND" : "REWRITE_FAILED",
+      message: err.message || "Failed to rewrite resume draft.",
+    });
+  }
+});
+
+/**
  * POST /api/v1/optimizer/tailor
  * Generate a job-specific tailored resume recommendation (Phase 7).
  */

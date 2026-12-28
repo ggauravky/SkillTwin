@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import { app } from "../../../app.js";
+import { latexService } from "../latex.service.js";
 import type { ResumeExtraction } from "@skilltwin/contracts";
 
 const testResume: ResumeExtraction = {
@@ -187,4 +188,51 @@ Cisco Ethical Hacking Fundamentals \\;|\\; Cisco Ethical Hacking Advanced
     expect(res.body.status).toBe("success");
     expect(res.body.data.pdfBase64).toBeDefined();
   }, 25000);
+
+  it("sanitizeTexSource preserves nested \\href{...}{\\underline{...}} braces while fixing stray plain-text }}", () => {
+    const validNested = "\\href{mailto:dev@example.com}{\\underline{dev@example.com}}";
+    const strayOuter = "\\href{https://example.com}{example.com}}";
+
+    expect(latexService.sanitizeTexSource(validNested)).toContain(validNested);
+    expect(latexService.sanitizeTexSource(strayOuter)).toContain("\\href{https://example.com}{example.com}");
+  });
+
+  it("POST /api/v1/optimizer/rewrite-resume tailors an editable draft against a JD with fallback support", async () => {
+    const res = await request(app)
+      .post("/api/v1/optimizer/rewrite-resume")
+      .send({
+        resume: testResume,
+        job: {
+          id: "job-test-rewrite-01",
+          title: "Platform Engineer",
+          company: "Vercel",
+          requiredSkills: [
+            {
+              canonicalName: "Docker",
+              category: "DevOps",
+              importance: "Required",
+              minimumProficiency: "Strong",
+            },
+          ],
+          preferredSkills: [
+            {
+              canonicalName: "React",
+              category: "Frontend",
+              importance: "Preferred",
+              minimumProficiency: "Intermediate",
+            },
+          ],
+          responsibilities: ["Scale distributed container infrastructure"],
+          rawText: "Platform Engineer Docker React",
+          parsedAt: "2026-12-28T00:00:00.000Z",
+        },
+        instruction: "Focus on Docker and container scale",
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("success");
+    expect(res.body.data.resume.skillsClaimed[0]).toBe("Docker");
+    expect(res.body.data.resume.skillsClaimed[1]).toBe("React");
+    expect(res.body.data.changesSummary.length).toBeGreaterThan(0);
+  });
 });
