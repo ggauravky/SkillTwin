@@ -7,7 +7,6 @@ import type {
   JobAnalysisDoc,
   GapAnalysisDoc,
   ResumeOptimizationDoc,
-  PendingRegistrationDoc,
 } from "./database.types.js";
 
 export interface ICollection<T extends { _id: string }> {
@@ -35,21 +34,7 @@ export class InMemoryCollection<T extends { _id: string }> implements ICollectio
   private matches(item: T, filter: any): boolean {
     if (!filter || Object.keys(filter).length === 0) return true;
 
-    // Check if there are nested "providers.xxx" query filters
-    const providerFilterKeys = Object.keys(filter).filter((k) => k.startsWith("providers."));
-    if (providerFilterKeys.length > 0) {
-      const providers: any[] = (item as any).providers || [];
-      const hasMatchingProvider = providers.some((p) => {
-        return providerFilterKeys.every((k) => {
-          const subKey = k.replace("providers.", "");
-          return p && p[subKey] === filter[k];
-        });
-      });
-      if (!hasMatchingProvider) return false;
-    }
-
     for (const [key, value] of Object.entries(filter)) {
-      if (key.startsWith("providers.")) continue;
       if ((item as any)[key] !== value) {
         return false;
       }
@@ -208,7 +193,6 @@ export class DatabaseService {
 
   // Collections
   public users: ICollection<UserDoc>;
-  public pendingRegistrations: ICollection<PendingRegistrationDoc>;
   public resumes: ICollection<ResumeDoc>;
   public skillProfiles: ICollection<SkillProfileDoc>;
   public jobAnalyses: ICollection<JobAnalysisDoc>;
@@ -217,8 +201,7 @@ export class DatabaseService {
 
   constructor() {
     // Default to in-memory collections initially with proper index constraints
-    this.users = new InMemoryCollection<UserDoc>(["email", "username"]);
-    this.pendingRegistrations = new InMemoryCollection<PendingRegistrationDoc>(["email"]);
+    this.users = new InMemoryCollection<UserDoc>(["clerkId", "email", "username"]);
     this.resumes = new InMemoryCollection<ResumeDoc>();
     this.skillProfiles = new InMemoryCollection<SkillProfileDoc>(["userId"]);
     this.jobAnalyses = new InMemoryCollection<JobAnalysisDoc>();
@@ -243,7 +226,6 @@ export class DatabaseService {
 
       // Wrap collections with MongoDB collections
       this.users = new MongoCollectionWrapper<UserDoc>(this.db, "users");
-      this.pendingRegistrations = new MongoCollectionWrapper<PendingRegistrationDoc>(this.db, "pendingRegistrations");
       this.resumes = new MongoCollectionWrapper<ResumeDoc>(this.db, "resumes");
       this.skillProfiles = new MongoCollectionWrapper<SkillProfileDoc>(this.db, "skillProfiles");
       this.jobAnalyses = new MongoCollectionWrapper<JobAnalysisDoc>(this.db, "jobAnalyses");
@@ -262,16 +244,10 @@ export class DatabaseService {
     if (!this.db) return;
 
     try {
-      // 1. User: unique email & unique username (sparse)
+      // 1. User: unique clerkId (sparse), unique email & unique username (sparse)
+      await this.db.collection("users").createIndex({ clerkId: 1 }, { unique: true, sparse: true });
       await this.db.collection("users").createIndex({ email: 1 }, { unique: true });
       await this.db.collection("users").createIndex({ username: 1 }, { unique: true, sparse: true });
-      await this.db.collection("users").createIndex({ verificationTokenHash: 1 }, { sparse: true });
-      await this.db.collection("users").createIndex({ resetPasswordTokenHash: 1 }, { sparse: true });
-      await this.db.collection("users").createIndex({ "providers.provider": 1, "providers.providerId": 1 }, { sparse: true });
-
-      // 1b. Pending registrations: unique email + TTL index (auto-expire in 24 hours)
-      await this.db.collection("pendingRegistrations").createIndex({ email: 1 }, { unique: true });
-      await this.db.collection("pendingRegistrations").createIndex({ createdAt: 1 }, { expireAfterSeconds: 86400 });
 
       // 2. Resume: userId + createdAt
       await this.db.collection("resumes").createIndex({ userId: 1, createdAt: -1 });
@@ -287,7 +263,7 @@ export class DatabaseService {
 
       // 6. ResumeOptimization: userId + resumeId + jobId
       await this.db.collection("resumeOptimizations").createIndex({ userId: 1, resumeId: 1, jobId: 1 });
-    } catch (e) {
+    } catch {
       // Ignore index setup warnings in restricted environments
     }
   }
@@ -301,7 +277,6 @@ export class DatabaseService {
 
   async clearAll(): Promise<void> {
     await this.users.clear();
-    await this.pendingRegistrations.clear();
     await this.resumes.clear();
     await this.skillProfiles.clear();
     await this.jobAnalyses.clear();

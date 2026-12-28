@@ -1,12 +1,37 @@
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import React from "react";
+
+vi.mock("@clerk/react", () => ({
+  ClerkProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  SignIn: () => <div data-testid="clerk-signin-widget">Clerk SignIn</div>,
+  SignUp: () => <div data-testid="clerk-signup-widget">Clerk SignUp</div>,
+  UserButton: Object.assign(
+    ({ children }: { children?: React.ReactNode }) => (
+      <div data-testid="clerk-user-button">{children}</div>
+    ),
+    {
+      MenuItems: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+      Action: ({ label }: { label: string }) => <span>{label}</span>,
+    }
+  ),
+  Show: ({ when, children }: { when: string; children: React.ReactNode }) =>
+    when === "signed-out" ? <>{children}</> : null,
+  useAuth: () => ({
+    isLoaded: true,
+    isSignedIn: false,
+    getToken: vi.fn().mockResolvedValue(null),
+  }),
+  useUser: () => ({ user: null }),
+  useClerk: () => ({
+    signOut: vi.fn().mockResolvedValue(undefined),
+    openUserProfile: vi.fn(),
+  }),
+}));
+
 import { App } from "../App.js";
 import { SignupView } from "../components/auth/SignupView.js";
 import { LoginView } from "../components/auth/LoginView.js";
-import { VerifyEmailView } from "../components/auth/VerifyEmailView.js";
-import { ForgotPasswordView } from "../components/auth/ForgotPasswordView.js";
-import { ResetPasswordView } from "../components/auth/ResetPasswordView.js";
 import { ProfileView } from "../components/profile/ProfileView.js";
 import { DashboardView } from "../components/dashboard/DashboardView.js";
 import { ResumeUploadView } from "../components/resume/ResumeUploadView.js";
@@ -43,7 +68,7 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /Sign in to SkillTwin/i })).toBeDefined();
-      expect(screen.getByPlaceholderText(/name@example\.com/i)).toBeDefined();
+      expect(screen.getByTestId("clerk-login-view")).toBeDefined();
     });
   });
 
@@ -62,83 +87,34 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /Create your developer profile/i })).toBeDefined();
+      expect(screen.getByTestId("clerk-signup-view")).toBeDefined();
     });
   });
 
-  it("renders LoginView with email and password fields and submit validation", async () => {
-    const onNavigate = vi.fn();
-    const onLoginSuccess = vi.fn();
-
-    render(<LoginView onNavigate={onNavigate} onLoginSuccess={onLoginSuccess} />);
-
-    expect(screen.getByLabelText(/Email address/i)).toBeDefined();
-    expect(screen.getByLabelText(/Password/i)).toBeDefined();
-    expect(screen.getByRole("button", { name: /Sign In/i })).toBeDefined();
-
-    // Fill valid format and submit
-    fireEvent.change(screen.getByLabelText(/Email address/i), {
-      target: { value: "developer@example.com" },
-    });
-    fireEvent.change(screen.getByLabelText(/Password/i), {
-      target: { value: "StrongPassword123!" },
-    });
-
-    const form = screen.getByRole("button", { name: /Sign In/i });
-    fireEvent.click(form);
-  });
-
-  it("renders SignupView and validates registration inputs", () => {
-    const onNavigate = vi.fn();
-    const onSignupSuccess = vi.fn();
-
-    render(<SignupView onNavigate={onNavigate} onSignupSuccess={onSignupSuccess} />);
-
-    expect(screen.getByLabelText(/Full name/i)).toBeDefined();
-    expect(screen.getByLabelText(/Email address/i)).toBeDefined();
-    expect(screen.getByLabelText(/^Password/i)).toBeDefined();
-    expect(screen.getByLabelText(/Confirm password/i)).toBeDefined();
-    expect(screen.getByRole("button", { name: /Create account/i })).toBeDefined();
-
-    // Type strong password
-    const passwordInput = screen.getByLabelText(/^Password/i);
-    fireEvent.change(passwordInput, { target: { value: "SuperSecretPass123!" } });
-    expect((passwordInput as HTMLInputElement).value).toBe("SuperSecretPass123!");
-  });
-
-  it("renders VerifyEmailView in pending verification mode", () => {
+  it("renders LoginView and allows navigating to Signup", () => {
     const onNavigate = vi.fn();
 
-    render(<VerifyEmailView onNavigate={onNavigate} />);
+    render(<LoginView onNavigate={onNavigate} />);
 
-    expect(screen.getByText(/Check your email/i)).toBeDefined();
-    expect(screen.getByPlaceholderText(/Enter your registered email/i)).toBeDefined();
-    expect(screen.getByTestId("resend-verification-btn")).toBeDefined();
+    expect(screen.getByRole("heading", { name: /Sign in to SkillTwin/i })).toBeDefined();
+    fireEvent.click(screen.getByTestId("switch-to-signup-btn"));
+    expect(onNavigate).toHaveBeenCalledWith("signup");
   });
 
-  it("renders ForgotPasswordView and handles submission", () => {
+  it("renders SignupView and allows navigating back to Login", () => {
     const onNavigate = vi.fn();
 
-    render(<ForgotPasswordView onNavigate={onNavigate} />);
+    render(<SignupView onNavigate={onNavigate} />);
 
-    expect(screen.getByText(/Reset your password/i)).toBeDefined();
-    expect(screen.getByLabelText(/Email address/i)).toBeDefined();
-    expect(screen.getByRole("button", { name: /Send password reset link/i })).toBeDefined();
+    expect(screen.getByRole("heading", { name: /Create your developer profile/i })).toBeDefined();
+    fireEvent.click(screen.getByTestId("switch-to-login-btn"));
+    expect(onNavigate).toHaveBeenCalledWith("login");
   });
 
-  it("renders ResetPasswordView with password inputs", () => {
-    const onNavigate = vi.fn();
-
-    render(<ResetPasswordView onNavigate={onNavigate} />);
-
-    expect(screen.getByText(/Set new password/i)).toBeDefined();
-    expect(screen.getByLabelText(/^New Password/i)).toBeDefined();
-    expect(screen.getByLabelText(/Confirm New Password/i)).toBeDefined();
-    expect(screen.getByRole("button", { name: /Reset password/i })).toBeDefined();
-  });
-
-  it("renders ProfileView with user account information and target role editing", () => {
+  it("renders ProfileView with user account information and Clerk account trigger", () => {
     const mockUser: SafeUser = {
       id: "u-123",
+      clerkId: "user_clerk_u123",
       username: "nikhilagr",
       email: "nikhil@skilltwin.dev",
       name: "Nikhil Agrahari",
@@ -151,15 +127,15 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
       },
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      hasPassword: true,
-      connectedProviders: [],
     };
+    const onOpenClerkAccount = vi.fn();
 
     render(
       <ProfileView
         currentUser={mockUser}
         onUpdateUser={vi.fn()}
         onNavigate={vi.fn()}
+        onOpenClerkAccount={onOpenClerkAccount}
       />
     );
 
@@ -167,6 +143,10 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
     expect(screen.getByText(/nikhil@skilltwin.dev/i)).toBeDefined();
     expect(screen.getByText(/Full Stack Engineer/i)).toBeDefined();
     expect(screen.getByTestId("verified-badge")).toBeDefined();
+    expect(screen.getByTestId("clerk-account-card")).toBeDefined();
+
+    fireEvent.click(screen.getByTestId("manage-clerk-account-btn"));
+    expect(onOpenClerkAccount).toHaveBeenCalledTimes(1);
   });
 
   it("renders clean EmptyState on Dashboard when no matrix has been ingested", () => {

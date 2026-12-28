@@ -30,17 +30,12 @@ describe("Feature 1: Public 'Verified Twin' Recruiter Dossier & JD Matcher API",
 
     const user: UserDoc = {
       _id: "usr-test-123",
+      clerkId: "user_clerk_test_123",
       name: "Nikhil Agrahari",
       username: "nikhil",
       email: "nikhil@skilltwin.dev",
       emailVerified: true,
       emailVerifiedAt: new Date(),
-      verificationTokenHash: null,
-      verificationTokenExpiresAt: null,
-      verificationOtpHash: null,
-      verificationOtpExpiresAt: null,
-      resetPasswordTokenHash: null,
-      resetPasswordTokenExpiresAt: null,
       avatarUrl: "https://example.com/avatar.png",
       profile: {
         headline: "Senior Full Stack & AI Systems Engineer",

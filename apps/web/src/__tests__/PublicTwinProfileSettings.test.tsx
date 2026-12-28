@@ -33,8 +33,6 @@ describe("Phase 4: Public Verified Twin Profile Settings in ProfileView", () => 
     },
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    hasPassword: true,
-    connectedProviders: [],
   };
 
   beforeEach(() => {

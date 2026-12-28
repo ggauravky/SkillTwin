@@ -8,18 +8,14 @@ describe("Database Service & Collection Semantics", () => {
     db = new DatabaseService();
   });
 
-  it("inserts and finds a user by email", async () => {
+  it("inserts and finds a user by email or clerkId", async () => {
     const user = {
       _id: "usr-1",
+      clerkId: "user_clerk_1",
       name: "Test User",
       email: "test@example.com",
-      passwordHash: "hash123",
-      emailVerified: false,
-      emailVerifiedAt: null,
-      verificationTokenHash: "token123",
-      verificationTokenExpiresAt: new Date(Date.now() + 86400000),
-      resetPasswordTokenHash: null,
-      resetPasswordTokenExpiresAt: null,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
       avatarUrl: "",
       profile: {
         headline: "Developer",
@@ -32,23 +28,22 @@ describe("Database Service & Collection Semantics", () => {
     };
 
     await db.users.insertOne(user);
-    const found = await db.users.findOne({ email: "test@example.com" });
-    expect(found).not.toBeNull();
-    expect(found?.name).toBe("Test User");
+    const foundByEmail = await db.users.findOne({ email: "test@example.com" });
+    expect(foundByEmail).not.toBeNull();
+    expect(foundByEmail?.name).toBe("Test User");
+
+    const foundByClerk = await db.users.findOne({ clerkId: "user_clerk_1" });
+    expect(foundByClerk?._id).toBe("usr-1");
   });
 
-  it("enforces unique email constraint in collection", async () => {
+  it("enforces unique email and clerkId constraints in collection", async () => {
     const user1 = {
       _id: "usr-1",
+      clerkId: "user_clerk_1",
       name: "User One",
       email: "duplicate@example.com",
-      passwordHash: "hash1",
-      emailVerified: false,
-      emailVerifiedAt: null,
-      verificationTokenHash: null,
-      verificationTokenExpiresAt: null,
-      resetPasswordTokenHash: null,
-      resetPasswordTokenExpiresAt: null,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
       avatarUrl: "",
       profile: { headline: "", targetRole: "", bio: "" },
       createdAt: new Date(),
@@ -58,15 +53,11 @@ describe("Database Service & Collection Semantics", () => {
 
     const user2 = {
       _id: "usr-2",
+      clerkId: "user_clerk_2",
       name: "User Two",
       email: "duplicate@example.com",
-      passwordHash: "hash2",
-      emailVerified: false,
-      emailVerifiedAt: null,
-      verificationTokenHash: null,
-      verificationTokenExpiresAt: null,
-      resetPasswordTokenHash: null,
-      resetPasswordTokenExpiresAt: null,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
       avatarUrl: "",
       profile: { headline: "", targetRole: "", bio: "" },
       createdAt: new Date(),
@@ -81,15 +72,11 @@ describe("Database Service & Collection Semantics", () => {
   it("updates and deletes records properly", async () => {
     const user = {
       _id: "usr-3",
+      clerkId: "user_clerk_3",
       name: "User Three",
       email: "three@example.com",
-      passwordHash: "hash3",
       emailVerified: false,
       emailVerifiedAt: null,
-      verificationTokenHash: null,
-      verificationTokenExpiresAt: null,
-      resetPasswordTokenHash: null,
-      resetPasswordTokenExpiresAt: null,
       avatarUrl: "",
       profile: { headline: "", targetRole: "", bio: "" },
       createdAt: new Date(),

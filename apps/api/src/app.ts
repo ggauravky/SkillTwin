@@ -24,8 +24,8 @@ import { simulatorRouter } from "./modules/simulator/simulator.controller.js";
 import { projectsRouter } from "./modules/projects/projects.controller.js";
 import { githubRouter } from "./modules/github/github.controller.js";
 import { latexRouter } from "./modules/latex/latex.controller.js";
-import cookieParser from "cookie-parser";
-import { authRouter, profileRouter } from "./modules/auth/auth.controller.js";
+import { authRouter, profileRouter, clerkWebhookHandler } from "./modules/auth/auth.controller.js";
+import { clerkAuthMiddleware } from "./modules/auth/auth.middleware.js";
 import { publicRouter } from "./modules/public-profile/public-profile.controller.js";
 
 export const app = express();
@@ -62,15 +62,22 @@ app.use(
     credentials: true,
   })
 );
-app.use(cookieParser(config.COOKIE_SECRET));
+// Clerk webhook endpoint needs raw body before express.json() for Svix verification
+app.post(
+  "/api/webhooks/clerk",
+  express.raw({ type: "application/json" }),
+  clerkWebhookHandler
+);
+
 app.use(express.json({ limit: "5mb" }));
+app.use(clerkAuthMiddleware);
 app.use(rateLimit({ windowMs: 60_000, limit: 120 }));
 app.use((request, _response, next) => {
   logger.info({ method: request.method, path: request.path }, "request");
   next();
 });
 
-// Phase 13: Secure Multi-User Authentication & Profile
+// Clerk-backed Authentication & Developer Profile Sync
 app.use("/api/v1/auth", authRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/v1/profile", profileRouter);

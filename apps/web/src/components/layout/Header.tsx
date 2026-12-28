@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ShieldCheck,
 } from "lucide-react";
+import { Show, UserButton } from "@clerk/react";
 import { Button } from "../common/Button.js";
 import type { SafeUser } from "@skilltwin/contracts";
 import type { ActiveScreen } from "../../types/navigation.js";
@@ -21,6 +22,8 @@ interface HeaderProps {
   onLogout?: () => void;
   onNavigate?: (screen: ActiveScreen) => void;
 }
+
+const HAS_CLERK_KEY = Boolean(((import.meta as any).env?.VITE_CLERK_PUBLISHABLE_KEY || "").trim());
 
 export const Header: React.FC<HeaderProps> = ({
   activeRole,
@@ -87,8 +90,56 @@ export const Header: React.FC<HeaderProps> = ({
           </Button>
         )}
 
-        {/* User Account / Auth Section */}
-        {currentUser ? (
+        {/* User Account / Clerk Controls */}
+        {HAS_CLERK_KEY ? (
+          <>
+            <Show when="signed-in">
+              <div className="flex items-center gap-2">
+                {onNavigate && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onNavigate("profile")}
+                    data-testid="menu-profile-btn"
+                  >
+                    Developer Profile
+                  </Button>
+                )}
+                <UserButton
+                  appearance={{
+                    elements: {
+                      avatarBox: "w-8 h-8 rounded-md",
+                    },
+                  }}
+                >
+                  {onNavigate && (
+                    <UserButton.MenuItems>
+                      <UserButton.Action
+                        label="Developer Profile & Public Twin"
+                        labelIcon={<User size={14} strokeWidth={1.5} />}
+                        onClick={() => onNavigate("profile")}
+                      />
+                    </UserButton.MenuItems>
+                  )}
+                </UserButton>
+              </div>
+            </Show>
+            <Show when="signed-out">
+              {onNavigate && (
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onNavigate("login")}
+                    data-testid="header-login-btn"
+                  >
+                    Sign In
+                  </Button>
+                </div>
+              )}
+            </Show>
+          </>
+        ) : currentUser ? (
           <div className="relative">
             <button
               onClick={() => setDropdownOpen((prev) => !prev)}

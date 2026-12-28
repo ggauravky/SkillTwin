@@ -10,12 +10,7 @@ import type {
   AnalyzedRepository,
   SkillEvidenceComparison,
   SafeUser,
-  SignupRequest,
-  LoginRequest,
-  ResetPasswordRequest,
   UpdateProfileRequest,
-  OAuthProvider,
-  LinkedProvider,
   PublicTwinProfile,
   RecruiterMatchResponse,
 } from "@skilltwin/contracts";
@@ -36,26 +31,23 @@ const defaultApiUrl =
 const RAW_API_URL = (import.meta as any).env?.VITE_API_URL || defaultApiUrl;
 export const API_BASE_URL = sanitizeUrl(String(RAW_API_URL));
 
-export const TOKEN_STORAGE_KEY = "skilltwin_token";
+let authTokenGetter: (() => Promise<string | null>) | null = null;
 
-export function getStoredToken(): string | null {
-  if (typeof localStorage === "undefined") return null;
-  return localStorage.getItem(TOKEN_STORAGE_KEY);
+/**
+ * Registers Clerk's `getToken` callback so all authenticated API requests attach a fresh Bearer JWT.
+ */
+export function setAuthTokenGetter(getter: (() => Promise<string | null>) | null): void {
+  authTokenGetter = getter;
 }
 
-export function setStoredToken(token: string): void {
-  if (typeof localStorage === "undefined") return;
-  localStorage.setItem(TOKEN_STORAGE_KEY, token);
-}
-
-export function clearStoredToken(): void {
-  if (typeof localStorage === "undefined") return;
-  localStorage.removeItem(TOKEN_STORAGE_KEY);
-}
-
-export function getAuthHeaders(): Record<string, string> {
-  const token = getStoredToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
+export async function getAuthHeaders(): Promise<Record<string, string>> {
+  if (!authTokenGetter) return {};
+  try {
+    const token = await authTokenGetter();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
 }
 
 export interface ApiSuccessResponse<T> {
@@ -90,7 +82,7 @@ export async function uploadResumeFile(file: File): Promise<ResumePipelineResult
 
   const response = await fetch(`${API_BASE_URL}/api/v1/resumes/upload`, {
     method: "POST",
-    headers: { ...getAuthHeaders() },
+    headers: { ...(await getAuthHeaders()) },
     credentials: "include",
     body: formData,
   });
@@ -112,7 +104,7 @@ export async function uploadResumeText(fileName: string, text: string): Promise<
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...getAuthHeaders(),
+      ...(await getAuthHeaders()),
     },
     credentials: "include",
     body: JSON.stringify({ fileName, text }),
@@ -132,7 +124,7 @@ export async function uploadResumeText(fileName: string, text: string): Promise<
  */
 export async function getResume(id: string): Promise<ResumeExtraction> {
   const response = await fetch(`${API_BASE_URL}/api/v1/resumes/${id}`, {
-    headers: { ...getAuthHeaders() },
+    headers: { ...(await getAuthHeaders()) },
     credentials: "include",
   });
   const body = await response.json();
@@ -150,7 +142,7 @@ export async function getResume(id: string): Promise<ResumeExtraction> {
 export async function getLatestResume(): Promise<ResumeExtraction | null> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/resumes/latest`, {
-      headers: { ...getAuthHeaders() },
+      headers: { ...(await getAuthHeaders()) },
       credentials: "include",
     });
     if (!response.ok) return null;
@@ -167,7 +159,7 @@ export async function getLatestResume(): Promise<ResumeExtraction | null> {
 export async function getResumeMatrix(id: string): Promise<SkillMatrix | null> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/resumes/${encodeURIComponent(id)}/matrix`, {
-      headers: { ...getAuthHeaders() },
+      headers: { ...(await getAuthHeaders()) },
       credentials: "include",
     });
     if (!response.ok) return null;
@@ -198,7 +190,7 @@ export async function uploadJobFile(
 
   const response = await fetch(`${API_BASE_URL}/api/v1/jobs/upload`, {
     method: "POST",
-    headers: { ...getAuthHeaders() },
+    headers: { ...(await getAuthHeaders()) },
     credentials: "include",
     body: formData,
   });
@@ -224,7 +216,7 @@ export async function uploadJobText(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...getAuthHeaders(),
+      ...(await getAuthHeaders()),
     },
     credentials: "include",
     body: JSON.stringify({ title, company, text }),
@@ -244,7 +236,7 @@ export async function uploadJobText(
  */
 export async function getJob(id: string): Promise<JobExtraction> {
   const response = await fetch(`${API_BASE_URL}/api/v1/jobs/${id}`, {
-    headers: { ...getAuthHeaders() },
+    headers: { ...(await getAuthHeaders()) },
     credentials: "include",
   });
   const body = await response.json();
@@ -262,7 +254,7 @@ export async function getJob(id: string): Promise<JobExtraction> {
 export async function getLatestJob(): Promise<{ job: JobExtraction; analysis: JobAnalysis } | null> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/jobs/latest`, {
-      headers: { ...getAuthHeaders() },
+      headers: { ...(await getAuthHeaders()) },
       credentials: "include",
     });
     if (!response.ok) return null;
@@ -278,7 +270,7 @@ export async function getLatestJob(): Promise<{ job: JobExtraction; analysis: Jo
  */
 export async function getJobAnalysis(id: string): Promise<JobAnalysis> {
   const response = await fetch(`${API_BASE_URL}/api/v1/jobs/${id}/analysis`, {
-    headers: { ...getAuthHeaders() },
+    headers: { ...(await getAuthHeaders()) },
     credentials: "include",
   });
   const body = await response.json();
@@ -304,7 +296,7 @@ export async function compareGap(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...getAuthHeaders(),
+      ...(await getAuthHeaders()),
     },
     credentials: "include",
     body: JSON.stringify({ matrix, job, resumeId, jobId }),
@@ -324,7 +316,7 @@ export async function compareGap(
  */
 export async function getGapReport(id: string): Promise<GapAnalysisReport> {
   const response = await fetch(`${API_BASE_URL}/api/v1/gap/${id}`, {
-    headers: { ...getAuthHeaders() },
+    headers: { ...(await getAuthHeaders()) },
     credentials: "include",
   });
   const body = await response.json();
@@ -342,7 +334,7 @@ export async function getGapReport(id: string): Promise<GapAnalysisReport> {
 export async function getLatestGapReport(): Promise<GapAnalysisReport | null> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/gap/latest`, {
-      headers: { ...getAuthHeaders() },
+      headers: { ...(await getAuthHeaders()) },
       credentials: "include",
     });
     if (!response.ok) return null;
@@ -863,99 +855,17 @@ export async function getLatexStatus(): Promise<any> {
 }
 
 /**
- * PHASE 13: Authentication & Profile APIs
+ * Clerk-backed Authentication & Developer Profile APIs
  */
-
-export async function signupUser(data: SignupRequest): Promise<{ success: boolean; message: string; email?: string; requiresVerification?: boolean }> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/auth/signup`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-    credentials: "include",
-  });
-  const body = await response.json();
-  if (!response.ok || body.success === false) {
-    throw new ApiError(body.message || "Failed to register account.", undefined, response.status);
-  }
-  return body;
-}
-
-export async function loginUser(data: LoginRequest): Promise<{ success: boolean; message: string; user: SafeUser; token: string }> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-    credentials: "include",
-  });
-  const body = await response.json();
-  if (!response.ok || body.success === false) {
-    const err = new ApiError(body.message || "Invalid email or password.", undefined, response.status);
-    (err as any).requiresVerification = body.requiresVerification;
-    (err as any).email = body.email || data.email;
-    throw err;
-  }
-  if (body.token) {
-    setStoredToken(body.token);
-  }
-  return body;
-}
-
-export async function verifyEmailOtp(email: string, otp: string): Promise<{ success: boolean; message: string; user?: SafeUser; token?: string }> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/auth/verify-otp`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, otp }),
-    credentials: "include",
-  });
-  const body = await response.json();
-  if (!response.ok || body.success === false) {
-    throw new ApiError(body.message || "OTP verification failed.", undefined, response.status);
-  }
-  if (body.token) {
-    setStoredToken(body.token);
-  }
-  return body;
-}
-
-export async function resendEmailOtp(email: string): Promise<{ success: boolean; message: string; email?: string; requiresVerification?: boolean }> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/auth/resend-otp`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-    credentials: "include",
-  });
-  const body = await response.json();
-  if (!response.ok || body.success === false) {
-    throw new ApiError(body.message || "Failed to resend verification OTP.", undefined, response.status);
-  }
-  return body;
-}
-
-export async function logoutUser(): Promise<{ success: boolean; message: string }> {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
-      method: "POST",
-      headers: { ...getAuthHeaders() },
-      credentials: "include",
-    });
-    const body = await response.json();
-    return body;
-  } finally {
-    clearStoredToken();
-  }
-}
 
 export async function getCurrentUser(): Promise<SafeUser | null> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
       method: "GET",
-      headers: { ...getAuthHeaders() },
+      headers: { ...(await getAuthHeaders()) },
       credentials: "include",
     });
     if (!response.ok) {
-      if (response.status === 401) {
-        clearStoredToken();
-      }
       return null;
     }
     const body = await response.json();
@@ -965,50 +875,10 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
   }
 }
 
-export async function verifyEmailToken(token: string): Promise<{ success: boolean; message: string }> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/auth/verify-email?token=${encodeURIComponent(token)}`, {
-    method: "GET",
-    credentials: "include",
-  });
-  const body = await response.json();
-  if (!response.ok || body.success === false) {
-    throw new ApiError(body.message || "Email verification failed.", undefined, response.status);
-  }
-  return body;
-}
-
-export async function forgotPassword(email: string): Promise<{ success: boolean; message: string }> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/auth/forgot-password`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-    credentials: "include",
-  });
-  const body = await response.json();
-  if (!response.ok || body.success === false) {
-    throw new ApiError(body.message || "Failed to process forgot password request.", undefined, response.status);
-  }
-  return body;
-}
-
-export async function resetPassword(data: ResetPasswordRequest): Promise<{ success: boolean; message: string }> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/auth/reset-password`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-    credentials: "include",
-  });
-  const body = await response.json();
-  if (!response.ok || body.success === false) {
-    throw new ApiError(body.message || "Failed to reset password.", undefined, response.status);
-  }
-  return body;
-}
-
 export async function getUserProfile(): Promise<SafeUser> {
   const response = await fetch(`${API_BASE_URL}/api/v1/profile`, {
     method: "GET",
-    headers: { ...getAuthHeaders() },
+    headers: { ...(await getAuthHeaders()) },
     credentials: "include",
   });
   const body = await response.json();
@@ -1023,7 +893,7 @@ export async function updateUserProfile(data: UpdateProfileRequest): Promise<Saf
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
-      ...getAuthHeaders(),
+      ...(await getAuthHeaders()),
     },
     body: JSON.stringify(data),
     credentials: "include",
@@ -1033,60 +903,6 @@ export async function updateUserProfile(data: UpdateProfileRequest): Promise<Saf
     throw new ApiError(body.message || "Failed to update profile.", undefined, response.status);
   }
   return body.user;
-}
-
-/**
- * PHASE 14: Get OAuth Login URL for a provider (Google, GitHub, LinkedIn)
- */
-export function getOAuthLoginUrl(provider: OAuthProvider): string {
-  return `${API_BASE_URL}/api/auth/${provider}`;
-}
-
-/**
- * PHASE 14: Get OAuth Account Link URL for a provider
- */
-export function getOAuthLinkUrl(provider: OAuthProvider): string {
-  return `${API_BASE_URL}/api/auth/${provider}?action=link`;
-}
-
-/**
- * PHASE 14: Retrieve connected social providers for current user
- */
-export async function getConnectedProviders(): Promise<{
-  success: boolean;
-  providers: LinkedProvider[];
-  hasPassword: boolean;
-}> {
-  const response = await fetch(`${API_BASE_URL}/api/auth/providers`, {
-    method: "GET",
-    headers: { ...getAuthHeaders() },
-    credentials: "include",
-  });
-  const body = await response.json();
-  if (!response.ok || body.success === false) {
-    throw new ApiError(body.message || "Failed to load connected accounts.", undefined, response.status);
-  }
-  return body;
-}
-
-/**
- * PHASE 14: Disconnect an OAuth provider
- */
-export async function disconnectProvider(provider: OAuthProvider): Promise<{
-  success: boolean;
-  message: string;
-  user: SafeUser;
-}> {
-  const response = await fetch(`${API_BASE_URL}/api/auth/providers/${provider}`, {
-    method: "DELETE",
-    headers: { ...getAuthHeaders() },
-    credentials: "include",
-  });
-  const body = await response.json();
-  if (!response.ok || body.success === false) {
-    throw new ApiError(body.message || `Failed to disconnect ${provider} account.`, undefined, response.status);
-  }
-  return body;
 }
 
 /**
@@ -1138,7 +954,7 @@ export async function checkUsernameAvailability(username: string): Promise<{
   const clean = username.trim().toLowerCase().replace(/^@+/, "");
   const response = await fetch(`${API_BASE_URL}/api/v1/profile/check-username/${encodeURIComponent(clean)}`, {
     method: "GET",
-    headers: { ...getAuthHeaders() },
+    headers: { ...(await getAuthHeaders()) },
     credentials: "include",
   });
   const body = await response.json();

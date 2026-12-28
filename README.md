@@ -14,7 +14,7 @@ SkillTwin is an evidence-based AI Developer Career Twin. It connects resume clai
 - **GitHub Evidence Corroboration**: Verifies resume skill claims against repository metadata through the GitHub REST API.
 - **Project Recommendations & Interview Simulator**: Gap-closing project blueprints and role-specific technical interview practice with structured evaluation.
 - **Public Verified Twin & Recruiter Matcher**: Shareable public developer profile (`/api/public` / `/api/v1/public`) allowing recruiters to inspect corroborated skills and evaluate job description fit.
-- **Authentication & Multi-Provider OAuth**: Email/password accounts with OTP email verification and password reset (`nodemailer`), HTTP-only JWT cookie sessions, and Google, GitHub, and LinkedIn OAuth 2.0 account linking (see [docs/OAUTH_SETUP.md](docs/OAUTH_SETUP.md)).
+- **Authentication & Identity (Clerk)**: Prebuilt Clerk `<SignIn />`, `<SignUp />`, and `<UserButton />` (`@clerk/react`) backed by `@clerk/express` JWT verification, Clerk webhooks (`POST /api/webhooks/clerk`), social logins configured in Clerk (Google, GitHub, LinkedIn), and automatic MongoDB account linking by verified email (see [docs/CLERK_SETUP.md](docs/CLERK_SETUP.md)).
 
 ---
 
@@ -28,7 +28,7 @@ SkillTwin/
 ├── packages/
 │   └── contracts/           # Shared Zod schemas and TypeScript domain contracts (@skilltwin/contracts)
 ├── docs/
-│   └── OAUTH_SETUP.md       # Step-by-step OAuth 2.0 configuration guide
+│   └── CLERK_SETUP.md       # Clerk environment, social login, and webhook guide
 ├── .github/workflows/ci.yml # CI validation workflow (typecheck, lint, test, build)
 ├── render.yaml              # Render deployment blueprint for @skilltwin/api
 └── vercel.json              # Vercel build and SPA rewrite configuration for @skilltwin/web
@@ -36,8 +36,8 @@ SkillTwin/
 
 ### Tech Stack
 
-- **Frontend (`@skilltwin/web`)**: React 18, TypeScript, Vite 6, Tailwind CSS, Lucide Icons, Vitest + Testing Library
-- **Backend (`@skilltwin/api`)**: Node.js 22+, Express 4, TypeScript (`tsx` in dev), Zod, MongoDB (`mongodb`), Pino, Helmet, CORS, Express Rate Limit, Multer, `pdf-parse`, Nodemailer, Vitest + Supertest
+- **Frontend (`@skilltwin/web`)**: React 18, TypeScript, Vite 6, Tailwind CSS, `@clerk/react`, Lucide Icons, Vitest + Testing Library
+- **Backend (`@skilltwin/api`)**: Node.js 22+, Express 4, TypeScript (`tsx` in dev), `@clerk/express`, Zod, MongoDB (`mongodb`), Pino, Helmet, CORS, Express Rate Limit, Multer, `pdf-parse`, Vitest + Supertest
 - **Contracts (`@skilltwin/contracts`)**: Shared Zod schemas and compiled TypeScript types
 
 ---
@@ -48,11 +48,10 @@ SkillTwin/
 
 - **Node.js** `>= 22`
 - **pnpm** `9.15.4` (or use `npx --yes pnpm@9.15.4`)
-- Optional external services depending on which features you enable:
+- Optional or required external services depending on which features you enable:
+  - **Clerk** (`VITE_CLERK_PUBLISHABLE_KEY`, `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`) for authentication and user sessions
   - **MongoDB** (`MONGODB_URI`) for persistent multi-user storage
   - **Google Gemini API key** (`GEMINI_API_KEY`) for LLM-backed extraction/interpretation (deterministic local fallbacks work without a key)
-  - **SMTP credentials** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`) for OTP verification and password reset emails
-  - **OAuth credentials** for Google, GitHub, or LinkedIn sign-in
 
 ### 1. Install Dependencies
 
@@ -79,9 +78,10 @@ Key environment variables (loaded from root `.env` by `apps/api/src/config.ts`):
 | `WEB_ORIGIN` | Allowed frontend origin for CORS | `http://localhost:5173` |
 | `MONGODB_URI` | MongoDB connection string | Optional in local mode |
 | `GEMINI_API_KEY` | Gemini API key for AI modules | Optional (falls back to deterministic provider) |
-| `JWT_SECRET` / `COOKIE_SECRET` | Session signing secrets (min 16 chars) | Development defaults provided in `config.ts` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Outbound email for OTP & password reset | Optional for local UI exploration |
-| `GOOGLE_*`, `GITHUB_*`, `LINKEDIN_*` | Social OAuth client ID, secret, callback URL | See [docs/OAUTH_SETUP.md](docs/OAUTH_SETUP.md) |
+| `CLERK_PUBLISHABLE_KEY` | Clerk publishable key (`pk_...`) for Express SDK | Falls back to `VITE_CLERK_PUBLISHABLE_KEY` locally |
+| `CLERK_SECRET_KEY` | Clerk backend secret key (`sk_...`) | Required on API to verify Clerk sessions |
+| `CLERK_WEBHOOK_SIGNING_SECRET` | Svix secret (`whsec_...`) for `/api/webhooks/clerk` | Optional (webhook user sync) |
+| `VITE_CLERK_PUBLISHABLE_KEY` | Frontend Clerk publishable key (`pk_...`) | Required in Vercel & local web `.env` |
 | `VITE_API_URL` | Frontend API base URL for Vite builds | Set in Vercel / frontend env |
 
 ### 3. Start Development Servers
@@ -125,7 +125,7 @@ Package-scoped commands (for example `npm --prefix apps/web test` or `npm --pref
 - **Build command**: installs dependencies with `pnpm@9.15.4`, builds `@skilltwin/contracts`, and compiles `@skilltwin/api`
 - **Start command**: `node apps/api/dist/server.js`
 - **Health check**: `/health`
-- Configure secret environment variables (`MONGODB_URI`, `GEMINI_API_KEY`, `SMTP_PASS`, and OAuth secrets) in the Render dashboard.
+- Configure environment variables (`MONGODB_URI`, `GEMINI_API_KEY`, `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, and optionally `CLERK_WEBHOOK_SIGNING_SECRET`) in the Render dashboard.
 
 ### Frontend on Vercel
 

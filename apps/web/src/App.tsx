@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useAuth, useUser, useClerk } from "@clerk/react";
 import { Shell } from "./components/layout/Shell.js";
 import { LandingPage } from "./components/landing/LandingPage.js";
 import { DashboardView } from "./components/dashboard/DashboardView.js";
@@ -16,9 +17,6 @@ import { EvidencePageView } from "./components/evidence/EvidencePageView.js";
 import { LatexStudioView } from "./components/latex/LatexStudioView.js";
 import { SignupView } from "./components/auth/SignupView.js";
 import { LoginView } from "./components/auth/LoginView.js";
-import { VerifyEmailView } from "./components/auth/VerifyEmailView.js";
-import { ForgotPasswordView } from "./components/auth/ForgotPasswordView.js";
-import { ResetPasswordView } from "./components/auth/ResetPasswordView.js";
 import { ProfileView } from "./components/profile/ProfileView.js";
 import { PublicTwinView } from "./components/public/PublicTwinView.js";
 import {
@@ -46,7 +44,7 @@ import {
   getGithubRepositories,
   getGithubStatus,
   getCurrentUser,
-  logoutUser,
+  setAuthTokenGetter,
   ApiError,
 } from "./api/client.js";
 import type { ActiveScreen } from "./types/navigation.js";
@@ -90,8 +88,9 @@ const extractPublicUsername = (hash: string): string => {
   return "";
 };
 
-const parseHash = (hash: string): ActiveScreen => {
-  const clean = hash.replace(/^#\/?/, "").split("?")[0].toLowerCase().trim();
+const parseHash = (hash: string, activeScreen?: ActiveScreen): ActiveScreen => {
+  const raw = hash.replace(/^#\/?/, "").split("?")[0].toLowerCase().trim();
+  const clean = raw.split("#")[0].trim();
   if (clean.startsWith("@") || clean.startsWith("p/") || clean.startsWith("twin/")) {
     return "public_twin";
   }
@@ -101,16 +100,14 @@ const parseHash = (hash: string): ActiveScreen => {
     case "signup":
     case "register":
       return "signup";
-    case "verify-email":
-    case "verify_email":
-    case "verify":
-      return "verify_email";
-    case "forgot-password":
-    case "forgot_password":
-      return "forgot_password";
+    case "sso-callback":
+    case "factor-one":
+    case "factor-two":
     case "reset-password":
-    case "reset_password":
-      return "reset_password";
+    case "verify-email-address":
+    case "verify":
+    case "continue":
+      return activeScreen === "signup" ? "signup" : "login";
     case "profile":
       return "profile";
     case "settings":
@@ -178,12 +175,6 @@ const screenToHash = (screen: ActiveScreen): string => {
       return "#/login";
     case "signup":
       return "#/signup";
-    case "verify_email":
-      return "#/verify-email";
-    case "forgot_password":
-      return "#/forgot-password";
-    case "reset_password":
-      return "#/reset-password";
     case "profile":
       return "#/profile";
     case "settings":
@@ -223,9 +214,14 @@ const screenToHash = (screen: ActiveScreen): string => {
   }
 };
 
+const HAS_CLERK_KEY = Boolean(((import.meta as any).env?.VITE_CLERK_PUBLISHABLE_KEY || "").trim());
+
 export const App: React.FC = () => {
+  const { isLoaded: clerkLoaded, isSignedIn, getToken } = useAuth();
+  const { user: clerkUser } = useUser();
+  const { signOut, openUserProfile } = useClerk();
   const [currentUser, setCurrentUser] = useState<SafeUser | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(HAS_CLERK_KEY);
   const [currentScreen, setCurrentScreen] = useState<ActiveScreen>("landing");
   const [publicUsername, setPublicUsername] = useState<string>(() =>
     extractPublicUsername(typeof window !== "undefined" ? window.location.hash : "")
@@ -273,31 +269,79 @@ export const App: React.FC = () => {
     }
   };
 
-  // Load authenticated session on startup
+  // Register Clerk's getToken callback with API client
   useEffect(() => {
+    setAuthTokenGetter(() => getToken());
+    return () => setAuthTokenGetter(null);
+  }, [getToken]);
+
+  // Synchronize Clerk authentication state with SkillTwin backend profile
+  useEffect(() => {
+    if (!HAS_CLERK_KEY) {
+      setAuthLoading(false);
+      return;
+    }
+
+    if (!clerkLoaded) {
+      return;
+    }
+
+    let cancelled = false;
+
+    if (!isSignedIn) {
+      setCurrentUser(null);
+      setAuthLoading(false);
+      return;
+    }
+
+    setAuthLoading(true);
     getCurrentUser()
       .then((user) => {
+        if (cancelled) return;
         if (user) {
           setCurrentUser(user);
           loadUserData();
+        } else if (clerkUser) {
+          const email = clerkUser.primaryEmailAddress?.emailAddress || "";
+          const name = clerkUser.fullName || clerkUser.firstName || clerkUser.username || email.split("@")[0] || "Developer";
+          const slug = (clerkUser.username || name || "developer").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24) || "developer";
+          setCurrentUser({
+            id: clerkUser.id,
+            clerkId: clerkUser.id,
+            name,
+            username: slug,
+            email: email || `${clerkUser.id}@clerk.local`,
+            emailVerified: clerkUser.primaryEmailAddress?.verification?.status === "verified",
+            emailVerifiedAt: null,
+            avatarUrl: clerkUser.imageUrl || "",
+            profile: {
+              headline: "",
+              targetRole: "Full Stack Developer",
+              bio: "",
+            },
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            lastLoginAt: new Date().toISOString(),
+          });
         }
       })
       .catch(() => {
-        setCurrentUser(null);
+        if (!cancelled) setCurrentUser(null);
       })
       .finally(() => {
-        setAuthLoading(false);
+        if (!cancelled) setAuthLoading(false);
       });
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [clerkLoaded, isSignedIn, clerkUser?.id]);
 
   const isPublicScreen = (screen: ActiveScreen): boolean => {
     return [
       "landing",
       "login",
       "signup",
-      "verify_email",
-      "forgot_password",
-      "reset_password",
       "public_twin",
     ].includes(screen);
   };
@@ -332,20 +376,13 @@ export const App: React.FC = () => {
     const handleHashChange = () => {
       if (typeof window !== "undefined") {
         const hash = window.location.hash;
-        const route = parseHash(hash);
+        setCurrentScreen((prev) => {
+          const route = parseHash(hash, prev);
+          return route;
+        });
         const userSlug = extractPublicUsername(hash);
         if (userSlug) {
           setPublicUsername(userSlug);
-        }
-        setCurrentScreen(route);
-
-        if (hash.includes("oauth=") || hash.includes("oauth_success")) {
-          getCurrentUser().then((user) => {
-            if (user) {
-              setCurrentUser(user);
-              loadUserData();
-            }
-          });
         }
       }
     };
@@ -444,13 +481,13 @@ export const App: React.FC = () => {
 
   const handleLogout = async () => {
     try {
-      await logoutUser();
+      await signOut();
     } catch (err) {
       console.error("Logout error:", err);
     }
     setCurrentUser(null);
     handleReset();
-    handleNavigate("login");
+    handleNavigate("landing");
   };
 
   const handleUploadResumeFile = async (file: File) => {
@@ -869,11 +906,6 @@ export const App: React.FC = () => {
     return (
       <LoginView
         onNavigate={(screen) => handleNavigate(screen as ActiveScreen)}
-        onLoginSuccess={(user) => {
-          setCurrentUser(user);
-          loadUserData();
-          handleNavigate("dashboard");
-        }}
       />
     );
   }
@@ -881,35 +913,6 @@ export const App: React.FC = () => {
   if (currentScreen === "signup") {
     return (
       <SignupView
-        onNavigate={(screen) => handleNavigate(screen as ActiveScreen)}
-        onSignupSuccess={(user) => {
-          setCurrentUser(user);
-          loadUserData();
-          handleNavigate("dashboard");
-        }}
-      />
-    );
-  }
-
-  if (currentScreen === "verify_email") {
-    return (
-      <VerifyEmailView
-        onNavigate={(screen) => handleNavigate(screen as ActiveScreen)}
-      />
-    );
-  }
-
-  if (currentScreen === "forgot_password") {
-    return (
-      <ForgotPasswordView
-        onNavigate={(screen) => handleNavigate(screen as ActiveScreen)}
-      />
-    );
-  }
-
-  if (currentScreen === "reset_password") {
-    return (
-      <ResetPasswordView
         onNavigate={(screen) => handleNavigate(screen as ActiveScreen)}
       />
     );
@@ -1089,6 +1092,7 @@ export const App: React.FC = () => {
           currentUser={currentUser}
           onUpdateUser={(updated) => setCurrentUser(updated)}
           onNavigate={(screen) => handleNavigate(screen as ActiveScreen)}
+          onOpenClerkAccount={() => openUserProfile()}
         />
       )}
     </Shell>

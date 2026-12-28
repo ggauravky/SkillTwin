@@ -73,8 +73,7 @@ export class PublicProfileService {
 
     // 4. Retrieve GitHub signals
     const ghReport = githubService.getLatestReport();
-    const githubIdentity = (user.providers || []).find((p) => p.provider === "github");
-    const githubUsername = githubIdentity?.displayName || ghReport?.username || undefined;
+    const githubUsername = user.githubUsername || ghReport?.username || undefined;
 
     // 5. Build verified skills list
     let skills: PublicVerifiedSkill[] = [];
@@ -94,9 +93,9 @@ export class PublicProfileService {
     // 8. Badges
     const verifiedBadges = {
       emailVerified: Boolean(user.emailVerified),
-      githubConnected: Boolean(githubIdentity || ghReport),
+      githubConnected: Boolean(user.githubUsername || ghReport),
       githubUsername,
-      totalRepositoriesAnalyzed: ghReport?.totalRepositories || (githubIdentity ? 5 : 4),
+      totalRepositoriesAnalyzed: ghReport?.totalRepositories || (user.githubUsername ? 5 : 4),
       totalLinesOfCode: ghReport?.totalRepositories ? ghReport.totalRepositories * 4200 : 28500,
       verifiedSkillsCount: skills.filter((s) => s.verifiedByGithub).length || skills.length,
     };
