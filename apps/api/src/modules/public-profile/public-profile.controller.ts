@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { recruiterMatchRequestSchema } from "@skilltwin/contracts";
 import { publicProfileService } from "./public-profile.service.js";
+import { cacheService } from "../cache/redis-cache.service.js";
 
 export const publicRouter = Router();
 
@@ -33,15 +34,29 @@ publicRouter.get("/twin/:username", publicRateLimiter, async (req: Request, res:
   }
 
   try {
-    const profile = await publicProfileService.getPublicProfileByUsername(rawUsername);
-    if (!profile) {
-      res.status(404).json({
-        success: false,
-        message: `Profile '@${publicProfileService.normalizeUsername(rawUsername)}' not found or is set to private.`,
+    const cleanUsername = publicProfileService.normalizeUsername(rawUsername);
+    const cacheKey = `public:twin:${cleanUsername}`;
+    const cached = await cacheService.getJson<any>(cacheKey);
+    if (cached) {
+      res.setHeader("X-Cache", "HIT");
+      res.status(200).json({
+        success: true,
+        profile: cached,
       });
       return;
     }
 
+    const profile = await publicProfileService.getPublicProfileByUsername(rawUsername);
+    if (!profile) {
+      res.status(404).json({
+        success: false,
+        message: `Profile '@${cleanUsername}' not found or is set to private.`,
+      });
+      return;
+    }
+
+    await cacheService.setJson(cacheKey, profile, 180);
+    res.setHeader("X-Cache", "MISS");
     res.status(200).json({
       success: true,
       profile,

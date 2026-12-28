@@ -21,7 +21,11 @@ export type ActiveScreen =
   | "project_recommendations"
   | "evidence"
   | "latex_studio"
-  | "public_twin";
+  | "public_twin"
+  | "privacy"
+  | "terms"
+  | "cookies"
+  | "ai_policy";
 
 export interface NavigationItem {
   id: ActiveScreen;

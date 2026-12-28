@@ -3,6 +3,7 @@ import multer from "multer";
 import { resumeService } from "./resume.service.js";
 import { DocumentProcessingError } from "../document/document.service.js";
 import { optionalAuth, requireAuth } from "../auth/auth.middleware.js";
+import { cacheService } from "../cache/redis-cache.service.js";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -52,6 +53,11 @@ resumeRouter.post(
         userId
       );
 
+      await cacheService.delByPrefix(`workspace:${userId}:`);
+      if (req.user?.username) {
+        await cacheService.del(`public:twin:${req.user.username.toLowerCase()}`);
+      }
+
       res.status(201).json({
         status: "success",
         data: result,
@@ -91,6 +97,10 @@ resumeRouter.post(
     try {
       const userId = req.userId || "default-user";
       const result = await resumeService.processResumeText(fileName, text, userId);
+      await cacheService.delByPrefix(`workspace:${userId}:`);
+      if (req.user?.username) {
+        await cacheService.del(`public:twin:${req.user.username.toLowerCase()}`);
+      }
       res.status(201).json({
         status: "success",
         data: result,
@@ -112,12 +122,23 @@ resumeRouter.post(
 /**
  * GET /api/v1/resumes/latest
  */
-resumeRouter.get("/latest", (req: Request, res: Response): void => {
+resumeRouter.get("/latest", async (req: Request, res: Response): Promise<void> => {
+  const userScope = req.userId || "default-user";
+  const cacheKey = `workspace:${userScope}:resume:latest`;
+  const cached = await cacheService.getJson<any>(cacheKey);
+  if (cached) {
+    res.setHeader("X-Cache", "HIT");
+    res.json({ status: "success", data: cached });
+    return;
+  }
+
   const latest = resumeService.getLatestResume(req.userId);
   if (!latest) {
     res.status(404).json({ status: "error", message: "No resume has been uploaded yet." });
     return;
   }
+  await cacheService.setJson(cacheKey, latest, 300);
+  res.setHeader("X-Cache", "MISS");
   res.json({ status: "success", data: latest });
 });
 
@@ -139,12 +160,16 @@ resumeRouter.get("/:id", (req: Request, res: Response): void => {
  * DELETE /api/v1/resumes/:id
  * Delete resume belonging to the authenticated user
  */
-resumeRouter.delete("/:id", requireAuth, (req: Request, res: Response): void => {
+resumeRouter.delete("/:id", requireAuth, async (req: Request, res: Response): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const deleted = resumeService.deleteResume(String(id), req.userId!);
   if (!deleted) {
     res.status(404).json({ status: "error", message: "Resume not found or not authorized to delete." });
     return;
+  }
+  await cacheService.delByPrefix(`workspace:${req.userId}:`);
+  if (req.user?.username) {
+    await cacheService.del(`public:twin:${req.user.username.toLowerCase()}`);
   }
   res.json({ status: "success", message: "Resume deleted successfully." });
 });
@@ -152,13 +177,24 @@ resumeRouter.delete("/:id", requireAuth, (req: Request, res: Response): void => 
 /**
  * GET /api/v1/resumes/:id/matrix
  */
-resumeRouter.get("/:id/matrix", (req: Request, res: Response): void => {
+resumeRouter.get("/:id/matrix", async (req: Request, res: Response): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const userScope = req.userId || "default-user";
+  const cacheKey = `workspace:${userScope}:matrix:${id}`;
+  const cached = await cacheService.getJson<any>(cacheKey);
+  if (cached) {
+    res.setHeader("X-Cache", "HIT");
+    res.json({ status: "success", data: cached });
+    return;
+  }
+
   const matrix = resumeService.getMatrix(String(id), req.userId);
   if (!matrix) {
     res.status(404).json({ status: "error", message: "Skill matrix not found for this resume." });
     return;
   }
+  await cacheService.setJson(cacheKey, matrix, 300);
+  res.setHeader("X-Cache", "MISS");
   res.json({ status: "success", data: matrix });
 });
 

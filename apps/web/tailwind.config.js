@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: ["class", '[data-theme="dark"]'],
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -8,31 +9,31 @@ export default {
     extend: {
       colors: {
         brand: {
-          blue: "#2563EB",
-          "blue-hover": "#1D4ED8",
-          dark: "#1D4ED8",
-          navy: "#171717",
-          light: "#EFF6FF",
+          blue: "var(--color-primary-blue)",
+          "blue-hover": "var(--color-dark-blue)",
+          dark: "var(--color-dark-blue)",
+          navy: "var(--text-primary)",
+          light: "var(--bg-active)",
         },
         surface: {
-          canvas: "#FFFFFF",
-          subtle: "#FAFAFA",
-          muted: "#F4F4F5",
+          canvas: "var(--bg-canvas)",
+          subtle: "var(--bg-subtle)",
+          muted: "var(--bg-elevated)",
         },
         border: {
-          subtle: "#E5E5E5",
-          strong: "#D4D4D4",
-          active: "#2563EB",
+          subtle: "var(--border-subtle)",
+          strong: "var(--border-strong)",
+          active: "var(--border-accent)",
         },
         content: {
-          primary: "#171717",
-          secondary: "#525252",
-          muted: "#737373",
+          primary: "var(--text-primary)",
+          secondary: "var(--text-secondary)",
+          muted: "var(--text-muted)",
         },
         status: {
-          success: "#16A34A",
-          warning: "#B45309",
-          error: "#DC2626",
+          success: "var(--color-match)",
+          warning: "var(--color-partial)",
+          error: "var(--color-gap)",
         },
       },
       fontFamily: {
@@ -40,9 +41,9 @@ export default {
         mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       boxShadow: {
-        subtle: "0 1px 2px 0 rgba(0, 0, 0, 0.05)",
-        card: "0 1px 2px 0 rgba(0, 0, 0, 0.05)",
-        popover: "0 8px 24px 0 rgba(0, 0, 0, 0.06)",
+        subtle: "var(--shadow-sm)",
+        card: "var(--shadow-sm)",
+        popover: "var(--shadow-lg)",
       },
       borderRadius: {
         sm: "6px",

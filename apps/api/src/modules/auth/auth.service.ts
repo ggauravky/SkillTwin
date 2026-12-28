@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { dbService } from "../database/database.service.js";
+import { cacheService } from "../cache/redis-cache.service.js";
 import type { UserDoc } from "../database/database.types.js";
 import type {
   UpdateProfileRequest,
@@ -149,7 +150,12 @@ export class AuthService {
 
       await dbService.users.updateOne({ _id: existingByClerk._id }, updates);
       const refreshed = await dbService.users.findOne({ _id: existingByClerk._id });
-      return refreshed || existingByClerk;
+      const result = refreshed || existingByClerk;
+      await cacheService.del(`user:clerk:${input.clerkId}`);
+      if (result.username) {
+        await cacheService.del(`public:twin:${result.username.toLowerCase()}`);
+      }
+      return result;
     }
 
     // 2. Auto-link existing MongoDB user by verified email
@@ -170,7 +176,12 @@ export class AuthService {
         }
         await dbService.users.updateOne({ _id: existingByEmail._id }, updates);
         const linked = await dbService.users.findOne({ _id: existingByEmail._id });
-        return linked || { ...existingByEmail, ...updates };
+        const result = linked || { ...existingByEmail, ...updates };
+        await cacheService.del(`user:clerk:${input.clerkId}`);
+        if (result.username) {
+          await cacheService.del(`public:twin:${result.username.toLowerCase()}`);
+        }
+        return result;
       }
     }
 
@@ -216,6 +227,11 @@ export class AuthService {
    */
   async deleteUserByClerkId(clerkId: string): Promise<boolean> {
     if (!clerkId) return false;
+    const existing = await dbService.users.findOne({ clerkId });
+    await cacheService.del(`user:clerk:${clerkId}`);
+    if (existing?.username) {
+      await cacheService.del(`public:twin:${existing.username.toLowerCase()}`);
+    }
     return dbService.users.deleteOne({ clerkId });
   }
 
@@ -293,6 +309,15 @@ export class AuthService {
     await dbService.users.updateOne({ _id: userId }, updates);
 
     const updated = await dbService.users.findOne({ _id: userId });
+    if (user.clerkId) {
+      await cacheService.del(`user:clerk:${user.clerkId}`);
+    }
+    if (user.username) {
+      await cacheService.del(`public:twin:${user.username.toLowerCase()}`);
+    }
+    if (updated?.username) {
+      await cacheService.del(`public:twin:${updated.username.toLowerCase()}`);
+    }
     return updated ? toSafeUser(updated) : null;
   }
 

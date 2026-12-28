@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { clerkMiddleware, getAuth, clerkClient } from "@clerk/express";
 import { config } from "../../config.js";
+import { cacheService } from "../cache/redis-cache.service.js";
 import { authService, toSafeUser, type SyncClerkUserInput } from "./auth.service.js";
 import type { SafeUser } from "@skilltwin/contracts";
 
@@ -50,9 +51,17 @@ export function getClerkUserId(req: Request): string | null {
  * fetching Clerk user details only on first sync or when not yet persisted in MongoDB.
  */
 export async function resolveSkillTwinUserFromClerk(clerkUserId: string): Promise<SafeUser | null> {
+  const cacheKey = `user:clerk:${clerkUserId}`;
+  const cachedUser = await cacheService.getJson<SafeUser>(cacheKey);
+  if (cachedUser) {
+    return cachedUser;
+  }
+
   const existing = await authService.getUserDocByClerkId(clerkUserId);
   if (existing) {
-    return toSafeUser(existing);
+    const safe = toSafeUser(existing);
+    await cacheService.setJson(cacheKey, safe, 300);
+    return safe;
   }
 
   // First-time sign-in (or existing user auto-link): pull profile from Clerk Backend API
@@ -83,7 +92,9 @@ export async function resolveSkillTwinUserFromClerk(clerkUserId: string): Promis
   };
 
   const synced = await authService.syncClerkUser(syncPayload);
-  return toSafeUser(synced);
+  const safe = toSafeUser(synced);
+  await cacheService.setJson(cacheKey, safe, 300);
+  return safe;
 }
 
 /**

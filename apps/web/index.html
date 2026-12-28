@@ -8,6 +8,31 @@
     <meta name="theme-color" content="#2563EB" />
     <meta name="description" content="SkillTwin - AI Developer Career Twin" />
     <title>SkillTwin</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("skilltwin_theme");
+          var prefersDark =
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var theme = saved === "dark" || saved === "light" ? saved : prefersDark ? "dark" : "light";
+          var root = document.documentElement;
+          root.setAttribute("data-theme", theme);
+          root.style.colorScheme = theme;
+          if (theme === "dark") {
+            root.classList.add("dark");
+          } else {
+            root.classList.remove("dark");
+          }
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute("content", theme === "dark" ? "#141415" : "#2563EB");
+          }
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

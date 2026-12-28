@@ -26,6 +26,7 @@ const managedKeys = [
   "VITE_CLERK_PUBLISHABLE_KEY",
   "CLERK_SECRET_KEY",
   "CLERK_WEBHOOK_SIGNING_SECRET",
+  "REDIS_URL",
 ];
 
 function clearBlankEnvVars() {
@@ -74,6 +75,7 @@ const environmentSchema = z.object({
   CLERK_PUBLISHABLE_KEY: z.string().optional().default(""),
   CLERK_SECRET_KEY: z.string().optional().default(""),
   CLERK_WEBHOOK_SIGNING_SECRET: z.string().optional().default(""),
+  REDIS_URL: z.string().optional().default(""),
 });
 
 export const config = environmentSchema.parse(process.env);

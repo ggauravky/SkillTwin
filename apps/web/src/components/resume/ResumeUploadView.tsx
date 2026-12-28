@@ -3,8 +3,17 @@ import { UploadCloud, FileText, CheckCircle2, AlertCircle, Layers, ArrowRight, L
 import { Button } from "../common/Button.js";
 import { Card } from "../common/Card.js";
 import { Badge } from "../common/Badge.js";
+import { PipelineProgressBanner, type PipelineStage } from "../common/PipelineProgressBanner.js";
 import type { ResumeExtraction } from "@skilltwin/contracts";
 import type { ActiveScreen } from "../../types/navigation.js";
+
+const RESUME_PIPELINE_STAGES: PipelineStage[] = [
+  { upTo: 20, label: "Reading document structure & normalizing text..." },
+  { upTo: 45, label: "Checking contact profile, experience & project entries..." },
+  { upTo: 70, label: "Extracting canonical skills & mapping aliases..." },
+  { upTo: 88, label: "Weighting work vs. project evidence & validating schema..." },
+  { upTo: 100, label: "Building skill matrix & saving workspace snapshot..." },
+];
 
 interface ResumeUploadViewProps {
   currentResume: ResumeExtraction | null;
@@ -30,8 +39,9 @@ export const ResumeUploadView: React.FC<ResumeUploadViewProps> = ({
   const [fileName, setFileName] = useState("Pasted_Resume.txt");
   const [dragActive, setDragActive] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
+  const [liveProgress, setLiveProgress] = useState(0);
 
-  const currentStep: number = loading ? 2 : currentResume ? 3 : 1;
+  const currentStep: number = loading ? (liveProgress >= 65 ? 3 : 2) : currentResume ? 3 : 1;
 
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault();
@@ -123,14 +133,14 @@ export const ResumeUploadView: React.FC<ResumeUploadViewProps> = ({
       </div>
 
       {/* 4-Step Resume Workflow Stepper */}
-      <div className="bg-white border border-border-subtle rounded-lg p-3.5 flex items-center justify-between text-xs">
+      <div className="bg-surface-canvas border border-border-subtle rounded-lg p-3.5 flex items-center justify-between text-xs">
         <div className="flex items-center gap-2">
-          <span className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[10px] ${
+          <span className={`w-5 h-5 rounded-full flex items-center justify-center font-semibold text-xs ${
             currentStep >= 1 ? "bg-brand-blue text-white" : "bg-surface-subtle text-content-secondary border border-border-subtle"
           }`}>
             1
           </span>
-          <span className={`font-semibold ${currentStep === 1 ? "text-brand-navy" : "text-content-secondary"}`}>
+          <span className={`font-semibold ${currentStep === 1 ? "text-content-primary" : "text-content-secondary"}`}>
             Upload
           </span>
         </div>
@@ -138,12 +148,12 @@ export const ResumeUploadView: React.FC<ResumeUploadViewProps> = ({
         <div className="flex-1 mx-3 border-t border-border-subtle" />
 
         <div className="flex items-center gap-2">
-          <span className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[10px] ${
+          <span className={`w-5 h-5 rounded-full flex items-center justify-center font-semibold text-xs ${
             currentStep >= 2 ? "bg-brand-blue text-white" : "bg-surface-subtle text-content-secondary border border-border-subtle"
           }`}>
             2
           </span>
-          <span className={`font-semibold ${currentStep === 2 ? "text-brand-navy" : "text-content-secondary"}`}>
+          <span className={`font-semibold ${currentStep === 2 ? "text-content-primary" : "text-content-secondary"}`}>
             Processing
           </span>
         </div>
@@ -151,12 +161,12 @@ export const ResumeUploadView: React.FC<ResumeUploadViewProps> = ({
         <div className="flex-1 mx-3 border-t border-border-subtle" />
 
         <div className="flex items-center gap-2">
-          <span className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[10px] ${
+          <span className={`w-5 h-5 rounded-full flex items-center justify-center font-semibold text-xs ${
             currentStep >= 3 ? "bg-brand-blue text-white" : "bg-surface-subtle text-content-secondary border border-border-subtle"
           }`}>
             3
           </span>
-          <span className={`font-semibold ${currentStep === 3 ? "text-brand-navy" : "text-content-secondary"}`}>
+          <span className={`font-semibold ${currentStep === 3 ? "text-content-primary" : "text-content-secondary"}`}>
             Analysis
           </span>
         </div>
@@ -164,37 +174,26 @@ export const ResumeUploadView: React.FC<ResumeUploadViewProps> = ({
         <div className="flex-1 mx-3 border-t border-border-subtle" />
 
         <div className="flex items-center gap-2">
-          <span className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[10px] ${
+          <span className={`w-5 h-5 rounded-full flex items-center justify-center font-semibold text-xs ${
             currentStep >= 4 ? "bg-status-success text-white" : "bg-surface-subtle text-content-secondary border border-border-subtle"
           }`}>
             4
           </span>
-          <span className={`font-semibold ${currentStep === 4 ? "text-brand-navy" : "text-content-secondary"}`}>
+          <span className={`font-semibold ${currentStep === 4 ? "text-content-primary" : "text-content-secondary"}`}>
             Results
           </span>
         </div>
       </div>
 
-      {/* Subtle Loading Progress Banner */}
-      {loading && (
-        <div className="bg-brand-light border border-blue-200 rounded-lg p-4 flex flex-col gap-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-brand-blue flex items-center gap-2">
-              <Loader2 className="animate-spin" size={14} strokeWidth={1.5} /> Resume Intelligence Pipeline Active
-            </span>
-            <span className="text-xs font-mono text-content-secondary">
-              {selectedFileName ? `Ingesting ${selectedFileName}` : "Analyzing Content"}
-            </span>
-          </div>
-          <div className="w-full bg-blue-100 rounded-full h-1.5 overflow-hidden">
-            <div className="bg-brand-blue h-1.5 rounded-full" style={{ width: "65%" }} />
-          </div>
-          <div className="text-xs text-content-secondary flex justify-between">
-            <span>Extracting canonical skills & validating schema...</span>
-            <span className="font-mono text-[11px]">Strict Non-Hallucination Active</span>
-          </div>
-        </div>
-      )}
+      {/* Progressive Pipeline Loading Banner */}
+      <PipelineProgressBanner
+        active={loading}
+        title="Resume Intelligence Pipeline Active"
+        targetLabel={selectedFileName ? `Ingesting ${selectedFileName}` : "Analyzing resume content"}
+        stages={RESUME_PIPELINE_STAGES}
+        rightCaption="Strict Non-Hallucination Active"
+        onProgressChange={setLiveProgress}
+      />
 
       {/* Upload Panel */}
       <div className={`grid grid-cols-1 ${currentResume ? "lg:grid-cols-12" : ""} gap-5`}>

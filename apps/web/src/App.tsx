@@ -20,6 +20,12 @@ import { SignupView } from "./components/auth/SignupView.js";
 import { LoginView } from "./components/auth/LoginView.js";
 import { ProfileView } from "./components/profile/ProfileView.js";
 import { PublicTwinView } from "./components/public/PublicTwinView.js";
+import { PolicyPageView } from "./components/legal/PolicyPageView.js";
+import {
+  clearWorkspaceSnapshot,
+  loadWorkspaceSnapshot,
+  saveWorkspaceSnapshot,
+} from "./lib/workspaceCache.js";
 import {
   uploadResumeFile,
   uploadResumeText,
@@ -159,6 +165,19 @@ const parseHash = (hash: string, activeScreen?: ActiveScreen): ActiveScreen => {
     case "latex-studio":
     case "latex_studio":
       return "latex_studio";
+    case "privacy":
+    case "privacy-policy":
+      return "privacy";
+    case "terms":
+    case "terms-of-service":
+      return "terms";
+    case "cookies":
+    case "cookie-policy":
+      return "cookies";
+    case "ai-policy":
+    case "ai_policy":
+    case "transparency":
+      return "ai_policy";
     case "landing":
     case "home":
     case "":
@@ -210,6 +229,14 @@ const screenToHash = (screen: ActiveScreen): string => {
       return "#/evidence";
     case "latex_studio":
       return "#/latex-studio";
+    case "privacy":
+      return "#/privacy";
+    case "terms":
+      return "#/terms";
+    case "cookies":
+      return "#/cookies";
+    case "ai_policy":
+      return "#/ai-policy";
     case "public_twin":
       return "#/";
   }
@@ -281,8 +308,11 @@ export const App: React.FC = () => {
   const { isLoaded: clerkLoaded, isSignedIn, getToken } = useAuth();
   const { user: clerkUser } = useUser();
   const { signOut, openUserProfile } = useClerk();
-  const [currentUser, setCurrentUser] = useState<SafeUser | null>(null);
-  const [authLoading, setAuthLoading] = useState(hasClerkKey || isResolvingKey);
+  const [initialCache] = useState(() => loadWorkspaceSnapshot());
+  const [currentUser, setCurrentUser] = useState<SafeUser | null>(() => initialCache?.currentUser ?? null);
+  const [authLoading, setAuthLoading] = useState<boolean>(
+    () => (hasClerkKey || isResolvingKey) && !initialCache?.currentUser
+  );
   const [currentScreen, setCurrentScreen] = useState<ActiveScreen>(() =>
     typeof window !== "undefined"
       ? parseLocation(window.location.pathname, window.location.hash)
@@ -291,21 +321,21 @@ export const App: React.FC = () => {
   const [publicUsername, setPublicUsername] = useState<string>(() =>
     extractPublicUsername(typeof window !== "undefined" ? window.location.hash : "")
   );
-  const [resume, setResume] = useState<ResumeExtraction | null>(null);
-  const [matrix, setMatrix] = useState<SkillMatrix | null>(null);
-  const [job, setJob] = useState<JobExtraction | null>(null);
-  const [jobAnalysis, setJobAnalysis] = useState<JobAnalysis | null>(null);
-  const [gapReport, setGapReport] = useState<GapAnalysisReport | null>(null);
-  const [optimization, setOptimization] = useState<ResumeOptimizationReport | null>(null);
-  const [tailoredResume, setTailoredResume] = useState<JobSpecificTailoredResume | null>(null);
-  const [readinessReport, setReadinessReport] = useState<CareerReadinessReport | null>(null);
-  const [interviewSession, setInterviewSession] = useState<InterviewSessionState | null>(null);
-  const [interviewHistory, setInterviewHistory] = useState<InterviewHistoryItem[]>([]);
-  const [projectRecommendations, setProjectRecommendations] = useState<ProjectRecommendationReport | null>(null);
-  const [activeBlueprint, setActiveBlueprint] = useState<ProjectBlueprint | null>(null);
-  const [githubReport, setGithubReport] = useState<GithubEvidenceReport | null>(null);
-  const [analyzedRepositories, setAnalyzedRepositories] = useState<AnalyzedRepository[]>([]);
-  const [githubUsername, setGithubUsername] = useState<string>("");
+  const [resume, setResume] = useState<ResumeExtraction | null>(() => initialCache?.resume ?? null);
+  const [matrix, setMatrix] = useState<SkillMatrix | null>(() => initialCache?.matrix ?? null);
+  const [job, setJob] = useState<JobExtraction | null>(() => initialCache?.job ?? null);
+  const [jobAnalysis, setJobAnalysis] = useState<JobAnalysis | null>(() => initialCache?.jobAnalysis ?? null);
+  const [gapReport, setGapReport] = useState<GapAnalysisReport | null>(() => initialCache?.gapReport ?? null);
+  const [optimization, setOptimization] = useState<ResumeOptimizationReport | null>(() => initialCache?.optimization ?? null);
+  const [tailoredResume, setTailoredResume] = useState<JobSpecificTailoredResume | null>(() => initialCache?.tailoredResume ?? null);
+  const [readinessReport, setReadinessReport] = useState<CareerReadinessReport | null>(() => initialCache?.readinessReport ?? null);
+  const [interviewSession, setInterviewSession] = useState<InterviewSessionState | null>(() => initialCache?.interviewSession ?? null);
+  const [interviewHistory, setInterviewHistory] = useState<InterviewHistoryItem[]>(() => initialCache?.interviewHistory ?? []);
+  const [projectRecommendations, setProjectRecommendations] = useState<ProjectRecommendationReport | null>(() => initialCache?.projectRecommendations ?? null);
+  const [activeBlueprint, setActiveBlueprint] = useState<ProjectBlueprint | null>(() => initialCache?.activeBlueprint ?? null);
+  const [githubReport, setGithubReport] = useState<GithubEvidenceReport | null>(() => initialCache?.githubReport ?? null);
+  const [analyzedRepositories, setAnalyzedRepositories] = useState<AnalyzedRepository[]>(() => initialCache?.analyzedRepositories ?? []);
+  const [githubUsername, setGithubUsername] = useState<string>(() => initialCache?.githubUsername ?? "");
   const [githubToken, setGithubToken] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -340,10 +370,10 @@ export const App: React.FC = () => {
     return () => setAuthTokenGetter(null);
   }, [getToken]);
 
-  // Synchronize Clerk authentication state with SkillTwin backend profile
+  // Synchronize Clerk authentication state with SkillTwin backend profile (stale-while-revalidate on refresh)
   useEffect(() => {
     if (isResolvingKey) {
-      setAuthLoading(true);
+      if (!currentUser) setAuthLoading(true);
       return;
     }
 
@@ -359,12 +389,31 @@ export const App: React.FC = () => {
     let cancelled = false;
 
     if (!isSignedIn) {
+      clearWorkspaceSnapshot();
       setCurrentUser(null);
       setAuthLoading(false);
       return;
     }
 
-    setAuthLoading(true);
+    // Evict stale snapshot immediately if another Clerk user signed in
+    if (clerkUser?.id && currentUser?.clerkId && currentUser.clerkId !== clerkUser.id) {
+      clearWorkspaceSnapshot();
+      setCurrentUser(null);
+      setResume(null);
+      setMatrix(null);
+      setJob(null);
+      setJobAnalysis(null);
+      setGapReport(null);
+      setOptimization(null);
+      setTailoredResume(null);
+      setReadinessReport(null);
+    }
+
+    // Only show full-page auth blocker when no cached user exists yet
+    if (!currentUser) {
+      setAuthLoading(true);
+    }
+
     getCurrentUser()
       .then((user) => {
         if (cancelled) return;
@@ -375,28 +424,32 @@ export const App: React.FC = () => {
           const email = clerkUser.primaryEmailAddress?.emailAddress || "";
           const name = clerkUser.fullName || clerkUser.firstName || clerkUser.username || email.split("@")[0] || "Developer";
           const slug = (clerkUser.username || name || "developer").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24) || "developer";
-          setCurrentUser({
-            id: clerkUser.id,
-            clerkId: clerkUser.id,
-            name,
-            username: slug,
-            email: email || `${clerkUser.id}@clerk.local`,
-            emailVerified: clerkUser.primaryEmailAddress?.verification?.status === "verified",
-            emailVerifiedAt: null,
-            avatarUrl: clerkUser.imageUrl || "",
-            profile: {
-              headline: "",
-              targetRole: "Full Stack Developer",
-              bio: "",
-            },
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            lastLoginAt: new Date().toISOString(),
-          });
+          setCurrentUser((prev) =>
+            prev && prev.clerkId === clerkUser.id
+              ? prev
+              : {
+                  id: clerkUser.id,
+                  clerkId: clerkUser.id,
+                  name,
+                  username: slug,
+                  email: email || `${clerkUser.id}@clerk.local`,
+                  emailVerified: clerkUser.primaryEmailAddress?.verification?.status === "verified",
+                  emailVerifiedAt: null,
+                  avatarUrl: clerkUser.imageUrl || "",
+                  profile: {
+                    headline: "",
+                    targetRole: "Full Stack Developer",
+                    bio: "",
+                  },
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                  lastLoginAt: new Date().toISOString(),
+                }
+          );
         }
       })
       .catch(() => {
-        if (!cancelled) setCurrentUser(null);
+        if (!cancelled && !currentUser) setCurrentUser(null);
       })
       .finally(() => {
         if (!cancelled) setAuthLoading(false);
@@ -407,12 +460,57 @@ export const App: React.FC = () => {
     };
   }, [hasClerkKey, isResolvingKey, clerkLoaded, isSignedIn, clerkUser?.id]);
 
+  // Persist workspace artifacts smoothly across browser refreshes
+  useEffect(() => {
+    if (!currentUser) return;
+    saveWorkspaceSnapshot({
+      clerkId: currentUser.clerkId,
+      currentUser,
+      resume,
+      matrix,
+      job,
+      jobAnalysis,
+      gapReport,
+      optimization,
+      tailoredResume,
+      readinessReport,
+      interviewSession,
+      interviewHistory,
+      projectRecommendations,
+      activeBlueprint,
+      githubReport,
+      analyzedRepositories,
+      githubUsername,
+    });
+  }, [
+    currentUser,
+    resume,
+    matrix,
+    job,
+    jobAnalysis,
+    gapReport,
+    optimization,
+    tailoredResume,
+    readinessReport,
+    interviewSession,
+    interviewHistory,
+    projectRecommendations,
+    activeBlueprint,
+    githubReport,
+    analyzedRepositories,
+    githubUsername,
+  ]);
+
   const isPublicScreen = (screen: ActiveScreen): boolean => {
     return [
       "landing",
       "login",
       "signup",
       "public_twin",
+      "privacy",
+      "terms",
+      "cookies",
+      "ai_policy",
     ].includes(screen);
   };
 
@@ -502,6 +600,7 @@ export const App: React.FC = () => {
   };
 
   const handleReset = () => {
+    clearWorkspaceSnapshot();
     setResume(null);
     setMatrix(null);
     setJob(null);
@@ -532,6 +631,7 @@ export const App: React.FC = () => {
   };
 
   const handleLogout = async () => {
+    clearWorkspaceSnapshot();
     try {
       await signOut();
     } catch (err) {
@@ -936,10 +1036,10 @@ export const App: React.FC = () => {
   // Standalone auth loading fallback
   if (authLoading && !isPublicScreen(currentScreen)) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-surface-subtle flex items-center justify-center p-4">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-medium text-slate-600">Verifying session...</p>
+          <div className="w-8 h-8 border-2 border-brand-blue border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-medium text-content-secondary">Verifying session...</p>
         </div>
       </div>
     );
@@ -949,6 +1049,22 @@ export const App: React.FC = () => {
   if (currentScreen === "landing") {
     return (
       <LandingPage
+        onEnterApp={() => handleNavigate(currentUser ? "dashboard" : "login")}
+        onNavigate={(screen) => handleNavigate(screen as ActiveScreen)}
+      />
+    );
+  }
+
+  if (
+    currentScreen === "privacy" ||
+    currentScreen === "terms" ||
+    currentScreen === "cookies" ||
+    currentScreen === "ai_policy"
+  ) {
+    return (
+      <PolicyPageView
+        policy={currentScreen}
+        onNavigate={(screen) => handleNavigate(screen as ActiveScreen)}
         onEnterApp={() => handleNavigate(currentUser ? "dashboard" : "login")}
       />
     );

@@ -149,10 +149,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-6" data-testid="career-readiness-dashboard">
+    <div className="flex flex-col gap-6 w-full min-w-0" data-testid="career-readiness-dashboard">
       {/* 1. Header Context & Quick Actions Bar */}
-      <div className="bg-surface-canvas border border-border-subtle rounded-lg p-5 shadow-subtle flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div className="flex flex-col gap-1 max-w-2xl">
+      <div className="bg-surface-canvas border border-border-subtle rounded-lg p-5 shadow-subtle flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 min-w-0">
+        <div className="flex flex-col gap-1 max-w-2xl min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-medium text-brand-dark bg-brand-light px-2 py-0.5 rounded-sm border border-blue-200 inline-flex items-center gap-1.5">
               <Target size={13} strokeWidth={1.5} /> Target Benchmark
@@ -169,7 +169,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap shrink-0">
+        <div className="flex items-center gap-2 flex-wrap">
           {onRefreshReadiness && (
             <Button
               variant="outline"
@@ -213,7 +213,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* 2. Top Compact Stat Cards Row (4 metrics, pure figure + comparison) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full min-w-0">
         <div className="stat-card">
           <div className="flex items-center justify-between gap-2">
             <span className="stat-label">Overall Readiness</span>
@@ -260,9 +260,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* 3. Asymmetric Main Split: 2/3 Readiness & Gap Ledger + 1/3 Next Actions Rail */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start w-full min-w-0">
         {/* Left 2/3: Executive Assessment, Coverage, Evidence & Gap Ledger */}
-        <div className="xl:col-span-8 flex flex-col gap-5">
+        <div className="xl:col-span-8 min-w-0 flex flex-col gap-5">
           {/* Executive Assessment & Formula Breakdown */}
           <Card
             title="Readiness Executive Assessment"
@@ -373,7 +373,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             }
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {report.evidenceStrength.tiers.map((tier) => (
                 <div
                   key={tier.tier}
@@ -429,7 +429,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </Button>
             }
           >
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto w-full max-w-full min-w-0">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -487,7 +487,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </Card>
 
           {/* Strongest Areas vs. Weakest Areas Comparative Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 min-w-0">
             {/* Strongest Areas */}
             <Card
               title="Demonstrated Technical Strengths"
@@ -569,7 +569,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Right 1/3: Next Best Actions Rail */}
-        <aside className="xl:col-span-4 bg-surface-canvas border border-border-subtle rounded-lg p-5 shadow-card flex flex-col gap-4">
+        <aside className="xl:col-span-4 min-w-0 w-full bg-surface-canvas border border-border-subtle rounded-lg p-5 shadow-card flex flex-col gap-4">
           <div className="pb-4 border-b border-border-subtle">
             <div className="flex items-center justify-between gap-2 mb-1">
               <div className="flex items-center gap-2">

@@ -13,8 +13,16 @@ import {
 import { Button } from "../common/Button.js";
 import { Card } from "../common/Card.js";
 import { Badge } from "../common/Badge.js";
+import { PipelineProgressBanner, type PipelineStage } from "../common/PipelineProgressBanner.js";
 import type { JobExtraction } from "@skilltwin/contracts";
 import type { ActiveScreen } from "../../types/navigation.js";
+
+const JOB_PIPELINE_STAGES: PipelineStage[] = [
+  { upTo: 24, label: "Reading job description & normalizing text..." },
+  { upTo: 54, label: "Separating mandatory vs. preferred qualifications..." },
+  { upTo: 80, label: "Normalizing target skills via canonical taxonomy..." },
+  { upTo: 100, label: "Building role criteria & preparing gap benchmark..." },
+];
 
 interface JobUploadViewProps {
   currentJob: JobExtraction | null;
@@ -140,6 +148,20 @@ export const JobUploadView: React.FC<JobUploadViewProps> = ({
           </p>
         </div>
       </div>
+
+      <PipelineProgressBanner
+        active={loading}
+        title="Job Intelligence Pipeline Active"
+        targetLabel={
+          selectedFile?.name
+            ? `Analyzing ${selectedFile.name}`
+            : jobTitle.trim()
+            ? `Benchmarking ${jobTitle.trim()}`
+            : "Parsing target role criteria"
+        }
+        stages={JOB_PIPELINE_STAGES}
+        rightCaption="Required vs. Preferred Separation"
+      />
 
       <div className={`grid grid-cols-1 ${currentJob ? "lg:grid-cols-12" : ""} gap-5`}>
         {/* Input Panel */}

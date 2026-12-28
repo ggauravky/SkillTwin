@@ -1,5 +1,6 @@
 import { MongoClient, type Db } from "mongodb";
 import { config } from "../../config.js";
+import { cacheService } from "../cache/redis-cache.service.js";
 import type {
   UserDoc,
   ResumeDoc,
@@ -282,6 +283,7 @@ export class DatabaseService {
     await this.jobAnalyses.clear();
     await this.gapAnalyses.clear();
     await this.resumeOptimizations.clear();
+    cacheService.clearMemory();
   }
 }
 

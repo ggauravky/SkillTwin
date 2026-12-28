@@ -1,8 +1,10 @@
 import { execFile } from "node:child_process";
+import crypto from "node:crypto";
 import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
+import { cacheService } from "../cache/redis-cache.service.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -110,17 +112,32 @@ export class LatexService {
   async compileLatex(texSource: string, engine = "pdflatex"): Promise<CompileResult> {
     const startTime = Date.now();
     const sanitizedTex = this.sanitizeTexSource(texSource);
+    const cacheHash = crypto
+      .createHash("sha256")
+      .update(`${engine}::${sanitizedTex}`)
+      .digest("hex");
+    const cacheKey = `latex:pdf:${cacheHash}`;
+
+    const cached = await cacheService.getJson<CompileResult>(cacheKey);
+    if (cached && cached.pdfBase64) {
+      return {
+        ...cached,
+        compileDurationMs: Math.max(1, Date.now() - startTime),
+      };
+    }
 
     // 1. Try local compiler if available
     const local = await this.detectLocalCompiler();
     if (local) {
       try {
         const result = await this.compileLocally(sanitizedTex, local.type);
-        return {
+        const payload: CompileResult = {
           pdfBase64: result,
           engineUsed: `local-${local.type}`,
           compileDurationMs: Date.now() - startTime,
         };
+        await cacheService.setJson(cacheKey, payload, 3600);
+        return payload;
       } catch (err: any) {
         console.warn(`Local ${local.type} compilation failed, falling back to free cloud compiler:`, err.message);
       }
@@ -129,11 +146,13 @@ export class LatexService {
     // 2. Free cloud open-source compiler (latexonline.cc)
     try {
       const result = await this.compileViaLatexOnline(sanitizedTex, engine);
-      return {
+      const payload: CompileResult = {
         pdfBase64: result,
         engineUsed: "latexonline.cc (free open-source engine)",
         compileDurationMs: Date.now() - startTime,
       };
+      await cacheService.setJson(cacheKey, payload, 3600);
+      return payload;
     } catch (err: any) {
       console.warn("latexonline.cc compilation failed, evaluating fallback:", err.message);
 
@@ -144,11 +163,13 @@ export class LatexService {
 
       // If network is offline or times out, produce valid fallback ATS-styled PDF buffer
       const fallbackPdf = this.generateFallbackPdf(sanitizedTex);
-      return {
+      const payload: CompileResult = {
         pdfBase64: fallbackPdf,
         engineUsed: "offline-ats-preview-engine",
         compileDurationMs: Date.now() - startTime,
       };
+      await cacheService.setJson(cacheKey, payload, 60);
+      return payload;
     }
   }
 

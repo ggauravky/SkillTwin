@@ -1,22 +1,10 @@
-import React, { StrictMode } from "react";
+import React, { StrictMode, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { ClerkProvider } from "@clerk/react";
 import { App } from "./App.js";
 import { ClerkRuntimeProvider, useClerkRuntime } from "./context/ClerkRuntimeContext.js";
+import { ThemeProvider, useTheme } from "./context/ThemeContext.js";
 import "./styles/globals.css";
-
-const clerkAppearance = {
-  variables: {
-    colorPrimary: "#2563EB",
-    colorBackground: "#FFFFFF",
-    colorText: "#0F172A",
-    colorTextSecondary: "#475569",
-    colorInputBackground: "#FFFFFF",
-    colorInputText: "#0F172A",
-    borderRadius: "0.5rem",
-    fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, sans-serif",
-  },
-};
 
 function navigateApp(to: string, replace = false): void {
   if (typeof window === "undefined") return;
@@ -45,6 +33,36 @@ function navigateApp(to: string, replace = false): void {
 
 const RootWithClerk: React.FC = () => {
   const { publishableKey } = useClerkRuntime();
+  const { isDark } = useTheme();
+
+  const clerkAppearance = useMemo(
+    () => ({
+      variables: isDark
+        ? {
+            colorPrimary: "#3B82F6",
+            colorBackground: "#19191B",
+            colorText: "#EDEDED",
+            colorTextSecondary: "#A1A1A6",
+            colorInputBackground: "#232325",
+            colorInputText: "#EDEDED",
+            colorNeutral: "#EDEDED",
+            borderRadius: "0.5rem",
+            fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, sans-serif",
+          }
+        : {
+            colorPrimary: "#2563EB",
+            colorBackground: "#FFFFFF",
+            colorText: "#171717",
+            colorTextSecondary: "#525252",
+            colorInputBackground: "#FFFFFF",
+            colorInputText: "#171717",
+            colorNeutral: "#171717",
+            borderRadius: "0.5rem",
+            fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, sans-serif",
+          },
+    }),
+    [isDark]
+  );
 
   return (
     <ClerkProvider
@@ -67,9 +85,11 @@ const rootElement = document.getElementById("root");
 if (rootElement) {
   createRoot(rootElement).render(
     <StrictMode>
-      <ClerkRuntimeProvider>
-        <RootWithClerk />
-      </ClerkRuntimeProvider>
+      <ThemeProvider>
+        <ClerkRuntimeProvider>
+          <RootWithClerk />
+        </ClerkRuntimeProvider>
+      </ThemeProvider>
     </StrictMode>,
   );
 }

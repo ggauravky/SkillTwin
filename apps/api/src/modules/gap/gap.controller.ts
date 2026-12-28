@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { gapService } from "./gap.service.js";
 import { optionalAuth } from "../auth/auth.middleware.js";
+import { cacheService } from "../cache/redis-cache.service.js";
 
 export const gapRouter = Router();
 
@@ -33,6 +34,8 @@ gapRouter.post("/compare", async (req: Request, res: Response) => {
     }
 
     const report = await gapService.compare({ matrix, job, resumeId, jobId }, req.userId);
+    const userScope = req.userId || "default-user";
+    await cacheService.setJson(`workspace:${userScope}:gap:latest`, report, 300);
 
     res.status(200).json({
       status: "success",
@@ -52,7 +55,19 @@ gapRouter.post("/compare", async (req: Request, res: Response) => {
  * GET /api/v1/gap/latest
  * Retrieve the latest computed gap analysis report.
  */
-gapRouter.get("/latest", (_req: Request, res: Response) => {
+gapRouter.get("/latest", async (req: Request, res: Response) => {
+  const userScope = req.userId || "default-user";
+  const cacheKey = `workspace:${userScope}:gap:latest`;
+  const cached = await cacheService.getJson<any>(cacheKey);
+  if (cached) {
+    res.setHeader("X-Cache", "HIT");
+    res.status(200).json({
+      status: "success",
+      data: cached,
+    });
+    return;
+  }
+
   const report = gapService.getLatestReport();
   if (!report) {
     res.status(404).json({
@@ -63,6 +78,8 @@ gapRouter.get("/latest", (_req: Request, res: Response) => {
     return;
   }
 
+  await cacheService.setJson(cacheKey, report, 300);
+  res.setHeader("X-Cache", "MISS");
   res.status(200).json({
     status: "success",
     data: report,

@@ -68,7 +68,7 @@ export const Shell: React.FC<ShellProps> = ({
   };
 
   return (
-    <div className="app-shell flex flex-col md:flex-row min-h-screen bg-surface-subtle w-full max-w-full overflow-x-hidden">
+    <div className="app-shell flex flex-col md:flex-row min-h-screen bg-surface-subtle w-full max-w-full overflow-x-clip">
       <Sidebar
         currentScreen={currentScreen}
         onNavigate={onNavigate}
@@ -86,7 +86,7 @@ export const Shell: React.FC<ShellProps> = ({
           aria-hidden="true"
         />
       )}
-      <div className="main-wrapper flex-1 flex flex-col min-w-0 w-full max-w-full pb-20 md:pb-0">
+      <div className="main-wrapper flex-1 flex flex-col min-w-0 w-full md:w-[calc(100%-256px)] pb-20 md:pb-0">
         <Header
           activeRole={activeRole}
           hasResume={hasResume}

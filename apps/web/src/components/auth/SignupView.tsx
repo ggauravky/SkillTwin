@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowLeft, Terminal } from "lucide-react";
 import { ClerkAuthPanel } from "./ClerkAuthPanel.js";
+import { ThemeToggle } from "../common/ThemeToggle.js";
 import { useClerkRuntime } from "../../context/ClerkRuntimeContext.js";
 
 interface SignupViewProps {
@@ -40,6 +41,7 @@ export const SignupView: React.FC<SignupViewProps> = ({ onNavigate }) => {
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <button
               type="button"
               onClick={() => onNavigate("login")}

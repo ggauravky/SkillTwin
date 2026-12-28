@@ -3,6 +3,7 @@ import multer from "multer";
 import { jobService } from "./job.service.js";
 import { DocumentProcessingError } from "../document/document.service.js";
 import { optionalAuth, requireAuth } from "../auth/auth.middleware.js";
+import { cacheService } from "../cache/redis-cache.service.js";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -56,6 +57,9 @@ jobRouter.post(
         userId
       );
 
+      await cacheService.delByPrefix(`workspace:${userId}:job`);
+      await cacheService.delByPrefix(`workspace:${userId}:gap`);
+
       res.status(201).json({
         status: "success",
         data: result,
@@ -96,6 +100,8 @@ jobRouter.post(
 
     try {
       const result = await jobService.processJobText(title, company, text, userId);
+      await cacheService.delByPrefix(`workspace:${userId}:job`);
+      await cacheService.delByPrefix(`workspace:${userId}:gap`);
       res.status(201).json({
         status: "success",
         data: result,
@@ -117,14 +123,26 @@ jobRouter.post(
 /**
  * GET /api/v1/jobs/latest
  */
-jobRouter.get("/latest", (req: Request, res: Response): void => {
+jobRouter.get("/latest", async (req: Request, res: Response): Promise<void> => {
+  const userScope = req.userId || "default-user";
+  const cacheKey = `workspace:${userScope}:job:latest`;
+  const cached = await cacheService.getJson<any>(cacheKey);
+  if (cached) {
+    res.setHeader("X-Cache", "HIT");
+    res.json({ status: "success", data: cached });
+    return;
+  }
+
   const latest = jobService.getLatestJob(req.userId);
   if (!latest) {
     res.status(404).json({ status: "error", message: "No job description has been analyzed yet." });
     return;
   }
   const analysis = jobService.getAnalysis(latest.id, req.userId);
-  res.json({ status: "success", data: { job: latest, analysis } });
+  const payload = { job: latest, analysis };
+  await cacheService.setJson(cacheKey, payload, 300);
+  res.setHeader("X-Cache", "MISS");
+  res.json({ status: "success", data: payload });
 });
 
 /**
@@ -144,13 +162,15 @@ jobRouter.get("/:id", (req: Request, res: Response): void => {
 /**
  * DELETE /api/v1/jobs/:id
  */
-jobRouter.delete("/:id", requireAuth, (req: Request, res: Response): void => {
+jobRouter.delete("/:id", requireAuth, async (req: Request, res: Response): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const deleted = jobService.deleteJob(String(id), req.userId!);
   if (!deleted) {
     res.status(404).json({ status: "error", message: "Job description not found or not authorized to delete." });
     return;
   }
+  await cacheService.delByPrefix(`workspace:${req.userId}:job`);
+  await cacheService.delByPrefix(`workspace:${req.userId}:gap`);
   res.json({ status: "success", message: "Job description deleted successfully." });
 });
 

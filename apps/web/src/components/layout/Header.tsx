@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Show, UserButton } from "@clerk/react";
 import { Button } from "../common/Button.js";
+import { ThemeToggle } from "../common/ThemeToggle.js";
 import { useClerkRuntime } from "../../context/ClerkRuntimeContext.js";
 import type { SafeUser } from "@skilltwin/contracts";
 import type { ActiveScreen } from "../../types/navigation.js";
@@ -80,6 +81,8 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
+        <ThemeToggle />
+
         {onReset && (
           <Button
             variant="outline"

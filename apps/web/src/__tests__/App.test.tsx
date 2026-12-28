@@ -57,17 +57,43 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
   it("renders the Landing Page with core value proposition and authentication CTA", () => {
     render(<App />);
 
-    expect(screen.getByText(/Developer Career Intelligence/i)).toBeDefined();
+    expect(screen.getAllByText(/Developer Career Intelligence/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Understand your skills/i)).toBeDefined();
     expect(screen.getByText(/Quantify your actual skills with evidence/i)).toBeDefined();
-    expect(screen.getByRole("button", { name: /Sign In/i })).toBeDefined();
+    expect(screen.getAllByRole("button", { name: /Sign In/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: /Get Started/i }).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("landing-footer")).toBeDefined();
+    expect(screen.getByTestId("footer-privacy-link")).toBeDefined();
+    expect(screen.getByTestId("footer-terms-link")).toBeDefined();
+    expect(screen.getByTestId("footer-cookies-link")).toBeDefined();
+    expect(screen.getByTestId("footer-ai-policy-link")).toBeDefined();
+  });
+
+  it("navigates to Privacy Policy and Terms of Service from the Landing Page footer", async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByTestId("footer-privacy-link"));
+    await waitFor(() => {
+      expect(screen.getByTestId("policy-page-privacy")).toBeDefined();
+      expect(screen.getByRole("heading", { name: /Privacy Policy/i })).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Terms of Service/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("policy-page-terms")).toBeDefined();
+      expect(screen.getByRole("heading", { name: /Terms of Service/i })).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByTestId("policy-back-home-btn"));
+    await waitFor(() => {
+      expect(screen.getByText(/Understand your skills/i)).toBeDefined();
+    });
   });
 
   it("navigates to Login page when Sign In button is clicked on Landing Page", async () => {
     render(<App />);
 
-    const signInBtn = screen.getByRole("button", { name: /Sign In/i });
+    const signInBtn = screen.getAllByRole("button", { name: /Sign In/i })[0];
     fireEvent.click(signInBtn);
 
     await waitFor(() => {
@@ -193,6 +219,23 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
     expect(screen.getByText(/File Upload \(PDF \/ Text\)/i)).toBeDefined();
     expect(screen.getByText(/Direct Text Paste/i)).toBeDefined();
     expect(screen.queryByText(/Load Verified Sample Resume/i)).toBeNull();
+  });
+
+  it("renders progressive smooth pipeline indicator starting low with live checking stage when loading", () => {
+    render(
+      <ResumeUploadView
+        currentResume={null}
+        onUploadFile={vi.fn()}
+        onUploadText={vi.fn()}
+        onNavigate={vi.fn()}
+        loading={true}
+      />
+    );
+
+    expect(screen.getByTestId("pipeline-progress-banner")).toBeDefined();
+    const bar = screen.getByRole("progressbar");
+    expect(Number(bar.getAttribute("aria-valuenow"))).toBeLessThan(20);
+    expect(screen.getByTestId("pipeline-progress-stage").textContent).toMatch(/Reading document structure/i);
   });
 
   it("renders JobUploadView with empty title/company and zero sample presets", () => {

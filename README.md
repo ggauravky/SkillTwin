@@ -37,7 +37,7 @@ SkillTwin/
 ### Tech Stack
 
 - **Frontend (`@skilltwin/web`)**: React 18, TypeScript, Vite 6, Tailwind CSS, `@clerk/react`, Lucide Icons, Vitest + Testing Library
-- **Backend (`@skilltwin/api`)**: Node.js 22+, Express 4, TypeScript (`tsx` in dev), `@clerk/express`, Zod, MongoDB (`mongodb`), Pino, Helmet, CORS, Express Rate Limit, Multer, `pdf-parse`, Vitest + Supertest
+- **Backend (`@skilltwin/api`)**: Node.js 22+, Express 4, TypeScript (`tsx` in dev), `@clerk/express`, `ioredis` (with in-memory TTL fallback), Zod, MongoDB (`mongodb`), Pino, Helmet, CORS, Express Rate Limit, Multer, `pdf-parse`, Vitest + Supertest
 - **Contracts (`@skilltwin/contracts`)**: Shared Zod schemas and compiled TypeScript types
 
 ---
@@ -77,6 +77,7 @@ Key environment variables (loaded from root `.env` by `apps/api/src/config.ts`):
 | `API_BASE_URL` | Public URL of the API server | `http://localhost:4000` |
 | `WEB_ORIGIN` | Allowed frontend origin for CORS | `http://localhost:5173` |
 | `MONGODB_URI` | MongoDB connection string | Optional in local mode |
+| `REDIS_URL` | Redis / Upstash connection URL (`rediss://...`) | Optional (falls back to in-memory TTL cache) |
 | `GEMINI_API_KEY` | Gemini API key for AI modules | Optional (falls back to deterministic provider) |
 | `CLERK_PUBLISHABLE_KEY` | Clerk publishable key (`pk_...`) for Express SDK | Falls back to `VITE_CLERK_PUBLISHABLE_KEY` locally |
 | `CLERK_SECRET_KEY` | Clerk backend secret key (`sk_...`) | Required on API to verify Clerk sessions |

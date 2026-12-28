@@ -20,6 +20,7 @@ import type { PublicTwinProfile, RecruiterMatchResponse } from "@skilltwin/contr
 import { getPublicTwinProfile, matchRecruiterJobDescription } from "../../api/client.js";
 import { Button } from "../common/Button.js";
 import { Badge } from "../common/Badge.js";
+import { ThemeToggle } from "../common/ThemeToggle.js";
 
 interface PublicTwinViewProps {
   username: string;
@@ -237,6 +238,8 @@ export const PublicTwinView: React.FC<PublicTwinViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <ThemeToggle />
+
             <Button
               variant="outline"
               size="sm"
