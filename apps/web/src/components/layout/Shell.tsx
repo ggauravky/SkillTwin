@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Sidebar } from "./Sidebar.js";
 import { Header } from "./Header.js";
-import { LayoutDashboard, FileText, BarChart2, Briefcase, GitCompare, FileCheck2 } from "lucide-react";
+import { LayoutDashboard, FileText, BarChart2, GitCompare, FileCode } from "lucide-react";
 import type { SafeUser } from "@skilltwin/contracts";
 import type { ActiveScreen } from "../../types/navigation.js";
 
@@ -35,6 +35,22 @@ export const Shell: React.FC<ShellProps> = ({
   children,
 }) => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isMobileOpen || typeof window === "undefined") return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsMobileOpen(false);
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMobileOpen]);
 
   const isNavActive = (
     target: "dashboard" | "resume" | "skills" | "job_analysis" | "gap_analysis" | "recommendations" | "tailored_resume" | "interview_simulator" | "project_recommendations" | "evidence" | "latex_studio"
@@ -78,14 +94,16 @@ export const Shell: React.FC<ShellProps> = ({
         isMobileOpen={isMobileOpen}
         onMobileClose={() => setIsMobileOpen(false)}
       />
-      {/* Mobile Drawer Backdrop */}
-      {isMobileOpen && (
-        <div
-          className="md:hidden fixed inset-0 bg-black/40 z-40 backdrop-blur-xs transition-opacity"
-          onClick={() => setIsMobileOpen(false)}
-          aria-hidden="true"
-        />
-      )}
+      {/* Mobile Drawer Backdrop with Smooth Fade */}
+      <div
+        className={`md:hidden fixed inset-0 bg-black/45 z-40 transition-opacity duration-200 ease-out ${
+          isMobileOpen
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none"
+        }`}
+        onClick={() => setIsMobileOpen(false)}
+        aria-hidden="true"
+      />
       <div className="main-wrapper flex-1 flex flex-col min-w-0 w-full md:w-[calc(100%-256px)] pb-20 md:pb-0">
         <Header
           activeRole={activeRole}
@@ -103,65 +121,63 @@ export const Shell: React.FC<ShellProps> = ({
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-surface-canvas border-t border-border-subtle z-40 px-2 py-2 flex justify-around items-center shadow-popover">
+      <nav
+        aria-label="Mobile Navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 bg-surface-canvas/95 backdrop-blur-sm border-t border-border-subtle z-40 px-2 py-1.5 grid grid-cols-5 gap-1 items-center shadow-popover"
+      >
         <button
+          type="button"
           onClick={() => onNavigate("dashboard")}
-          className={`flex flex-col items-center gap-1 py-1 px-2 text-xs font-medium transition-colors ${
-            isNavActive("dashboard") ? "text-brand-blue" : "text-content-secondary"
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md text-xs font-medium min-w-0 transition-colors ${
+            isNavActive("dashboard") ? "text-brand-blue bg-brand-light/60" : "text-content-secondary hover:text-content-primary"
           }`}
         >
-          <LayoutDashboard size={18} strokeWidth={1.5} />
-          <span>Dashboard</span>
+          <LayoutDashboard size={16} strokeWidth={1.5} />
+          <span className="truncate max-w-full">Dashboard</span>
         </button>
 
         <button
+          type="button"
           onClick={() => onNavigate("resume_upload")}
-          className={`flex flex-col items-center gap-1 py-1 px-2 text-xs font-medium transition-colors ${
-            isNavActive("resume") ? "text-brand-blue" : "text-content-secondary"
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md text-xs font-medium min-w-0 transition-colors ${
+            isNavActive("resume") ? "text-brand-blue bg-brand-light/60" : "text-content-secondary hover:text-content-primary"
           }`}
         >
-          <FileText size={18} strokeWidth={1.5} />
-          <span>Resume</span>
+          <FileText size={16} strokeWidth={1.5} />
+          <span className="truncate max-w-full">Resume</span>
         </button>
 
         <button
+          type="button"
           onClick={() => onNavigate("skill_matrix")}
-          className={`flex flex-col items-center gap-1 py-1 px-2 text-xs font-medium transition-colors ${
-            isNavActive("skills") ? "text-brand-blue" : "text-content-secondary"
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md text-xs font-medium min-w-0 transition-colors ${
+            isNavActive("skills") ? "text-brand-blue bg-brand-light/60" : "text-content-secondary hover:text-content-primary"
           }`}
         >
-          <BarChart2 size={18} strokeWidth={1.5} />
-          <span>Skills</span>
+          <BarChart2 size={16} strokeWidth={1.5} />
+          <span className="truncate max-w-full">Skills</span>
         </button>
 
         <button
-          onClick={() => onNavigate("jd_analysis")}
-          className={`flex flex-col items-center gap-1 py-1 px-2 text-xs font-medium transition-colors ${
-            isNavActive("job_analysis") ? "text-brand-blue" : "text-content-secondary"
-          }`}
-        >
-          <Briefcase size={18} strokeWidth={1.5} />
-          <span>Job</span>
-        </button>
-
-        <button
+          type="button"
           onClick={() => onNavigate("gap_analysis")}
-          className={`flex flex-col items-center gap-1 py-1 px-2 text-xs font-medium transition-colors ${
-            isNavActive("gap_analysis") ? "text-brand-blue" : "text-content-secondary"
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md text-xs font-medium min-w-0 transition-colors ${
+            isNavActive("gap_analysis") ? "text-brand-blue bg-brand-light/60" : "text-content-secondary hover:text-content-primary"
           }`}
         >
-          <GitCompare size={18} strokeWidth={1.5} />
-          <span>Gaps</span>
+          <GitCompare size={16} strokeWidth={1.5} />
+          <span className="truncate max-w-full">Gaps</span>
         </button>
 
         <button
-          onClick={() => onNavigate("resume_improvement")}
-          className={`flex flex-col items-center gap-1 py-1 px-2 text-xs font-medium transition-colors ${
-            isNavActive("recommendations") ? "text-brand-blue" : "text-content-secondary"
+          type="button"
+          onClick={() => onNavigate("latex_studio")}
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md text-xs font-medium min-w-0 transition-colors ${
+            isNavActive("latex_studio") ? "text-brand-blue bg-brand-light/60" : "text-content-secondary hover:text-content-primary"
           }`}
         >
-          <FileCheck2 size={18} strokeWidth={1.5} />
-          <span>Advise</span>
+          <FileCode size={16} strokeWidth={1.5} />
+          <span className="truncate max-w-full">Studio</span>
         </button>
       </nav>
     </div>

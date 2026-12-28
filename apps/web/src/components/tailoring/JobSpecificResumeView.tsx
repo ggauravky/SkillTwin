@@ -32,6 +32,7 @@ import type {
 } from "@skilltwin/contracts";
 import { generateLatexFromResume } from "@skilltwin/contracts";
 import { compileLatex } from "../../api/client.js";
+import { buildEditedResumeDraft } from "../../lib/resumeDraft.js";
 import type { ActiveScreen } from "../../types/navigation.js";
 
 interface JobSpecificResumeViewProps {
@@ -40,6 +41,7 @@ interface JobSpecificResumeViewProps {
   selectedJob: JobExtraction | null;
   onNavigate: (screen: ActiveScreen) => void;
   onRecomputeTailoring?: () => void;
+  onOpenInEditor?: (editedDraft: ResumeExtraction) => void;
 }
 
 export const JobSpecificResumeView: React.FC<JobSpecificResumeViewProps> = ({
@@ -48,6 +50,7 @@ export const JobSpecificResumeView: React.FC<JobSpecificResumeViewProps> = ({
   selectedJob,
   onNavigate,
   onRecomputeTailoring,
+  onOpenInEditor,
 }) => {
   // Decision states: Set of accepted IDs and Set of rejected IDs
   const [acceptedIds, setAcceptedIds] = useState<Set<string>>(new Set());
@@ -280,14 +283,34 @@ export const JobSpecificResumeView: React.FC<JobSpecificResumeViewProps> = ({
 
   const [isExportingPdf, setIsExportingPdf] = useState(false);
 
+  const buildMergedDraft = (): ResumeExtraction | null => {
+    if (!masterResume) return null;
+    return buildEditedResumeDraft(masterResume, tailoredResume, {
+      acceptedIds,
+      rejectedIds,
+      customEdits,
+      customSummary,
+    });
+  };
+
+  const handleOpenInStudio = () => {
+    const draft = buildMergedDraft();
+    if (draft && onOpenInEditor) {
+      onOpenInEditor(draft);
+      return;
+    }
+    onNavigate("latex_studio");
+  };
+
   const handleDownloadPdf = async () => {
-    if (!masterResume) {
+    const editedDraft = buildMergedDraft();
+    if (!editedDraft) {
       onNavigate("latex_studio");
       return;
     }
     setIsExportingPdf(true);
     try {
-      const tex = generateLatexFromResume(masterResume, { tailored: tailoredResume });
+      const tex = generateLatexFromResume(editedDraft);
       const res = await compileLatex(tex, "pdflatex");
       const byteCharacters = atob(res.pdfBase64);
       const byteNumbers = new Array(byteCharacters.length);
@@ -305,7 +328,7 @@ export const JobSpecificResumeView: React.FC<JobSpecificResumeViewProps> = ({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch {
-      onNavigate("latex_studio");
+      handleOpenInStudio();
     } finally {
       setIsExportingPdf(false);
     }
@@ -428,9 +451,9 @@ export const JobSpecificResumeView: React.FC<JobSpecificResumeViewProps> = ({
             variant="outline"
             size="sm"
             icon={<FileCode size={13} />}
-            onClick={() => onNavigate("latex_studio")}
+            onClick={handleOpenInStudio}
           >
-            LaTeX Studio
+            Edit in Resume Studio
           </Button>
 
           <Button

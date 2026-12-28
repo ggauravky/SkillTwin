@@ -193,7 +193,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const handleCopyDossierLink = () => {
     if (typeof window !== "undefined") {
       const handle = (twinUsername || currentUser?.username || "profile").trim().toLowerCase().replace(/^@+/, "");
-      const fullUrl = `${window.location.origin}${window.location.pathname}#/@${handle}`;
+      const fullUrl = `${window.location.origin}/@${handle}`;
       navigator.clipboard.writeText(fullUrl);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2500);
@@ -203,7 +203,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const handlePreviewDossier = () => {
     const handle = (twinUsername || currentUser?.username || "").trim().toLowerCase().replace(/^@+/, "");
     if (typeof window !== "undefined") {
-      window.location.hash = `#/@${handle}`;
+      try {
+        window.history.pushState(null, "", `/@${handle}`);
+      } catch {
+        // Ignore in restricted environments
+      }
     }
     onNavigate("public_twin");
   };
@@ -211,7 +215,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const handleShareLinkedIn = () => {
     if (typeof window !== "undefined") {
       const handle = (twinUsername || currentUser?.username || "profile").trim().toLowerCase().replace(/^@+/, "");
-      const fullUrl = encodeURIComponent(`${window.location.origin}${window.location.pathname}#/@${handle}`);
+      const fullUrl = encodeURIComponent(`${window.location.origin}/@${handle}`);
       const title = encodeURIComponent(
         `Check out my Verified Digital Twin Dossier on SkillTwin — with verifiable code proof and instant recruiter JD fit matching!`
       );

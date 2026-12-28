@@ -227,43 +227,52 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
           </div>
         </nav>
 
-        {mobileNavOpen && (
-          <div className="md:hidden border-t border-border-subtle bg-surface-canvas px-4 py-3 space-y-2">
-            <button
-              type="button"
-              onClick={() => scrollToSection("how-it-works")}
-              className="block w-full text-left py-2 text-sm font-medium text-content-secondary hover:text-content-primary"
-            >
-              How it works
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("capabilities")}
-              className="block w-full text-left py-2 text-sm font-medium text-content-secondary hover:text-content-primary"
-            >
-              Capabilities
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("verification-model")}
-              className="block w-full text-left py-2 text-sm font-medium text-content-secondary hover:text-content-primary"
-            >
-              Verification
-            </button>
-            <button
-              type="button"
-              onClick={() => openPolicy("privacy")}
-              className="block w-full text-left py-2 text-sm font-medium text-content-secondary hover:text-content-primary"
-            >
-              Privacy &amp; Policies
-            </button>
-            <div className="pt-2 border-t border-border-subtle flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={onEnterApp} className="w-full justify-center">
-                Sign In
-              </Button>
+        <div
+          className={`md:hidden grid transition-[grid-template-rows,opacity] duration-200 ease-out border-t border-border-subtle bg-surface-canvas ${
+            mobileNavOpen
+              ? "grid-rows-[1fr] opacity-100"
+              : "grid-rows-[0fr] opacity-0 pointer-events-none border-t-transparent"
+          }`}
+          aria-hidden={!mobileNavOpen}
+        >
+          <div className="overflow-hidden">
+            <div className="px-4 py-3 space-y-1.5">
+              <button
+                type="button"
+                onClick={() => scrollToSection("how-it-works")}
+                className="block w-full text-left px-2 py-2 rounded-md text-sm font-medium text-content-secondary hover:text-content-primary hover:bg-surface-subtle transition-colors"
+              >
+                How it works
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("capabilities")}
+                className="block w-full text-left px-2 py-2 rounded-md text-sm font-medium text-content-secondary hover:text-content-primary hover:bg-surface-subtle transition-colors"
+              >
+                Capabilities
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("verification-model")}
+                className="block w-full text-left px-2 py-2 rounded-md text-sm font-medium text-content-secondary hover:text-content-primary hover:bg-surface-subtle transition-colors"
+              >
+                Verification
+              </button>
+              <button
+                type="button"
+                onClick={() => openPolicy("privacy")}
+                className="block w-full text-left px-2 py-2 rounded-md text-sm font-medium text-content-secondary hover:text-content-primary hover:bg-surface-subtle transition-colors"
+              >
+                Privacy &amp; Policies
+              </button>
+              <div className="pt-2 mt-1 border-t border-border-subtle flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={onEnterApp} className="w-full justify-center">
+                  Sign In
+                </Button>
+              </div>
             </div>
           </div>
-        )}
+        </div>
       </header>
 
       {/* Main Content */}

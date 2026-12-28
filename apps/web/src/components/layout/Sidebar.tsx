@@ -80,17 +80,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const sidebarContent = (
     <aside
-      className={`sidebar ${
-        isMobileOpen
-          ? "fixed inset-y-0 left-0 z-50 w-64 shadow-popover flex flex-col bg-surface-canvas"
-          : "hidden md:flex"
-      }`}
+      aria-label="Primary Sidebar"
+      className={`sidebar ${isMobileOpen ? "sidebar-open" : ""}`}
     >
       <div className="sidebar-header">
         <button
           type="button"
           className="brand-title cursor-pointer bg-transparent border-0 p-0 text-left"
-          onClick={() => handleNavClick("landing")}
+          onClick={() => handleNavClick("dashboard")}
         >
           <span className="w-7 h-7 rounded-sm bg-brand-blue flex items-center justify-center text-white shrink-0">
             <Terminal size={15} strokeWidth={1.5} />
@@ -104,10 +101,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <span className="text-xs font-mono font-medium px-2 py-0.5 bg-surface-muted border border-border-subtle rounded-sm text-content-muted tabular-nums">
             v0.2
           </span>
-          {isMobileOpen && onMobileClose && (
+          {onMobileClose && (
             <button
+              type="button"
               onClick={onMobileClose}
-              className="p-1.5 rounded-md text-content-secondary hover:bg-surface-subtle md:hidden transition-colors"
+              className="p-1.5 rounded-md text-content-secondary hover:text-content-primary hover:bg-surface-subtle md:hidden transition-colors"
               aria-label="Close Navigation"
             >
               <X size={18} strokeWidth={1.5} />

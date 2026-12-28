@@ -1,5 +1,15 @@
-import React, { useState } from "react";
-import { UploadCloud, FileText, CheckCircle2, AlertCircle, Layers, ArrowRight, Loader2, Lock } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import {
+  UploadCloud,
+  FileText,
+  CheckCircle2,
+  AlertCircle,
+  ArrowRight,
+  Lock,
+  ExternalLink,
+  FileCode,
+  Eye,
+} from "lucide-react";
 import { Button } from "../common/Button.js";
 import { Card } from "../common/Card.js";
 import { Badge } from "../common/Badge.js";
@@ -39,7 +49,22 @@ export const ResumeUploadView: React.FC<ResumeUploadViewProps> = ({
   const [fileName, setFileName] = useState("Pasted_Resume.txt");
   const [dragActive, setDragActive] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
+  const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
+  const [uploadedPdfMeta, setUploadedPdfMeta] = useState<{ name: string; sizeBytes: number } | null>(null);
   const [liveProgress, setLiveProgress] = useState(0);
+
+  useEffect(() => {
+    return () => {
+      if (
+        uploadedPdfUrl &&
+        typeof URL !== "undefined" &&
+        typeof URL.revokeObjectURL === "function" &&
+        !uploadedPdfUrl.startsWith("data:")
+      ) {
+        URL.revokeObjectURL(uploadedPdfUrl);
+      }
+    };
+  }, [uploadedPdfUrl]);
 
   const currentStep: number = loading ? (liveProgress >= 65 ? 3 : 2) : currentResume ? 3 : 1;
 
@@ -67,6 +92,21 @@ export const ResumeUploadView: React.FC<ResumeUploadViewProps> = ({
   const handleFileSelected = (file: File) => {
     if (onClearError) onClearError();
     setSelectedFileName(file.name);
+
+    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    if (isPdf && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+      if (uploadedPdfUrl && typeof URL.revokeObjectURL === "function") {
+        URL.revokeObjectURL(uploadedPdfUrl);
+      }
+      setUploadedPdfUrl(URL.createObjectURL(file));
+      setUploadedPdfMeta({ name: file.name, sizeBytes: file.size });
+    } else {
+      if (uploadedPdfUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+        URL.revokeObjectURL(uploadedPdfUrl);
+      }
+      setUploadedPdfUrl(null);
+      setUploadedPdfMeta(null);
+    }
 
     if (onUploadFile) {
       onUploadFile(file);
@@ -350,7 +390,7 @@ export const ResumeUploadView: React.FC<ResumeUploadViewProps> = ({
             description={currentResume.fileName}
           >
             <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3.5 bg-slate-50 rounded-lg border border-border-subtle">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3.5 bg-surface-subtle rounded-lg border border-border-subtle">
                 <div>
                   <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 500 }}>
                     Candidate
@@ -396,7 +436,7 @@ export const ResumeUploadView: React.FC<ResumeUploadViewProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: "flex", gap: "10px", marginTop: "8px" }}>
+              <div style={{ display: "flex", gap: "10px", marginTop: "8px", flexWrap: "wrap" }}>
                 <Button
                   variant="primary"
                   size="sm"
@@ -419,6 +459,71 @@ export const ResumeUploadView: React.FC<ResumeUploadViewProps> = ({
         </div>
       )}
       </div>
+
+      {/* Live Uploaded Resume Preview Panel */}
+      {(uploadedPdfUrl || currentResume) && (
+        <Card
+          title="Uploaded Resume Preview"
+          description={
+            uploadedPdfUrl && uploadedPdfMeta
+              ? `${uploadedPdfMeta.name} (${(uploadedPdfMeta.sizeBytes / 1024).toFixed(1)} KB) — Original PDF Preview`
+              : currentResume
+              ? `${currentResume.fileName} — Parsed Resume Document Preview`
+              : undefined
+          }
+          action={
+            <div className="flex items-center gap-2 flex-wrap">
+              {uploadedPdfUrl && (
+                <a
+                  href={uploadedPdfUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border-subtle bg-surface-subtle hover:bg-surface-muted text-xs font-medium text-content-primary transition-colors"
+                >
+                  <ExternalLink size={13} strokeWidth={1.5} />
+                  <span>Open PDF</span>
+                </a>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<FileCode size={13} />}
+                onClick={() => onNavigate("latex_studio")}
+              >
+                Edit &amp; Configure in Studio
+              </Button>
+            </div>
+          }
+        >
+          <div data-testid="uploaded-resume-preview">
+            {uploadedPdfUrl ? (
+              <div className="rounded-md border border-border-subtle overflow-hidden bg-surface-muted">
+                <iframe
+                  src={`${uploadedPdfUrl}#view=FitH&toolbar=0`}
+                  title="Uploaded Resume PDF Preview"
+                  className="w-full h-[640px] border-0 bg-white"
+                  data-testid="uploaded-pdf-preview-iframe"
+                />
+              </div>
+            ) : currentResume ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 text-xs text-content-secondary bg-surface-subtle px-3 py-2 rounded-md border border-border-subtle">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Eye size={14} strokeWidth={1.5} className="text-brand-blue" />
+                    <span>Showing extracted resume content from workspace session. Re-upload the PDF above to preview original formatting, or open Visual Studio to view compiled PDF.</span>
+                  </span>
+                </div>
+                <pre
+                  className="p-4 rounded-md border border-border-subtle bg-surface-subtle text-xs font-mono text-content-primary whitespace-pre-wrap leading-relaxed max-h-[420px] overflow-y-auto"
+                  data-testid="uploaded-text-preview"
+                >
+                  {currentResume.rawText}
+                </pre>
+              </div>
+            ) : null}
+          </div>
+        </Card>
+      )}
     </div>
   );
 };

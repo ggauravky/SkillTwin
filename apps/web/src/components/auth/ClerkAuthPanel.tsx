@@ -256,7 +256,7 @@ export const ClerkAuthPanel: React.FC<ClerkAuthPanelProps> = ({ mode }) => {
               routing="path"
               path="/login"
               signUpUrl="/signup"
-              fallbackRedirectUrl="/#/dashboard"
+              fallbackRedirectUrl="/dashboard"
               appearance={{
                 elements: {
                   rootBox: "w-full",
@@ -269,7 +269,7 @@ export const ClerkAuthPanel: React.FC<ClerkAuthPanelProps> = ({ mode }) => {
               routing="path"
               path="/signup"
               signInUrl="/login"
-              fallbackRedirectUrl="/#/dashboard"
+              fallbackRedirectUrl="/dashboard"
               appearance={{
                 elements: {
                   rootBox: "w-full",

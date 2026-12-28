@@ -47,40 +47,42 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="top-bar">
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0">
         {/* Mobile Hamburger Button */}
         {onToggleMobileMenu && (
           <button
+            type="button"
             onClick={onToggleMobileMenu}
-            className="md:hidden p-2 rounded-md border border-border-subtle text-content-primary hover:bg-surface-subtle transition-colors"
+            className="md:hidden h-9 w-9 inline-flex items-center justify-center rounded-md border border-border-subtle bg-surface-subtle text-content-primary hover:bg-surface-muted transition-colors shrink-0"
             aria-label="Toggle navigation menu"
+            data-testid="mobile-menu-toggle-btn"
           >
             <Menu size={18} strokeWidth={1.5} />
           </button>
         )}
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
           <span
-            className={`w-2 h-2 rounded-full ${
+            className={`w-2 h-2 rounded-full shrink-0 ${
               hasResume ? "bg-status-success" : "bg-status-warning"
             }`}
           />
-          <span className="text-xs text-content-secondary font-medium">
+          <span className="text-xs text-content-secondary font-medium truncate hidden xs:inline sm:inline">
             {hasResume ? "Evidence Active" : "No Resume"}
           </span>
         </div>
 
-        <div className="h-4 w-px bg-border-subtle hidden sm:block" />
+        <div className="h-4 w-px bg-border-subtle hidden md:block" />
 
-        <div className="hidden sm:flex items-center gap-2 min-w-0">
+        <div className="hidden md:flex items-center gap-2 min-w-0">
           <span className="text-xs text-content-muted shrink-0">Target Role:</span>
-          <span className="text-sm text-content-primary font-medium font-mono truncate">
+          <span className="text-sm text-content-primary font-medium font-mono truncate max-w-[220px] lg:max-w-[320px]">
             {activeRole}
           </span>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <ThemeToggle />
 
         {onReset && (
@@ -89,8 +91,9 @@ export const Header: React.FC<HeaderProps> = ({
             size="sm"
             icon={<RefreshCw size={14} strokeWidth={1.5} />}
             onClick={onReset}
+            title="Reset workspace"
           >
-            Reset
+            <span className="hidden sm:inline">Reset</span>
           </Button>
         )}
 
@@ -105,6 +108,7 @@ export const Header: React.FC<HeaderProps> = ({
                     size="sm"
                     onClick={() => onNavigate("profile")}
                     data-testid="menu-profile-btn"
+                    className="hidden sm:inline-flex"
                   >
                     Developer Profile
                   </Button>
