@@ -1,8 +1,7 @@
 import React from "react";
 import { ArrowLeft } from "lucide-react";
-import { SkillTwinLogo } from "../common/SkillTwinLogo.js";
+import { SiteNavbar } from "../layout/SiteNavbar.js";
 import { ClerkAuthPanel } from "./ClerkAuthPanel.js";
-import { ThemeToggle } from "../common/ThemeToggle.js";
 import { useClerkRuntime } from "../../context/ClerkRuntimeContext.js";
 
 interface LoginViewProps {
@@ -15,40 +14,32 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate }) => {
 
   return (
     <div className="min-h-screen bg-surface-subtle flex flex-col" data-testid="clerk-login-view">
-      {/* Quiet Top Bar */}
-      <header className="border-b border-border-subtle bg-surface-canvas">
-        <div className="max-w-6xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => onNavigate("landing")}
-              className="flex items-center gap-2 text-content-primary hover:opacity-80 transition-opacity"
-            >
-              <SkillTwinLogo size="sm" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("landing")}
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-content-secondary hover:text-content-primary transition-colors"
-            >
-              <ArrowLeft size={14} strokeWidth={1.5} />
-              <span>Back to Home</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <button
-              type="button"
-              onClick={() => onNavigate("signup")}
-              className="px-3.5 py-1.5 rounded-md bg-brand-blue hover:bg-brand-blue-hover text-white text-xs font-medium transition-colors"
-              data-testid="switch-to-signup-btn"
-            >
-              Create account
-            </button>
-          </div>
-        </div>
-      </header>
+      {/* Shared Floating Glass Navbar */}
+      <SiteNavbar
+        onLogoClick={() => onNavigate("landing")}
+        logoSize="sm"
+        showScrollProgress={false}
+        leftSlot={
+          <button
+            type="button"
+            onClick={() => onNavigate("landing")}
+            className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-content-secondary hover:text-content-primary transition-colors"
+          >
+            <ArrowLeft size={14} strokeWidth={1.5} />
+            <span>Back to Home</span>
+          </button>
+        }
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => onNavigate("signup")}
+            className="h-8 px-4 rounded-full bg-content-primary text-surface-canvas text-xs font-medium hover:opacity-90 hover:-translate-y-px hover:shadow-[var(--shadow-btn-primary-hover)] active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none transition-[opacity,box-shadow,transform] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)]"
+            data-testid="switch-to-signup-btn"
+          >
+            Create account
+          </button>
+        }
+      />
 
       {/* Centered Clerk Sign-In Card */}
       <main className="flex-1 flex flex-col justify-center px-4 py-10">
