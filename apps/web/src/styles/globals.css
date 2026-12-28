@@ -76,9 +76,32 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
+  --radius: 0.5rem;
+
+  /* shadcn/ui semantic tokens mapped to SkillTwin Graphite Light ramp */
+  --background: 0 0% 100%;
+  --foreground: 0 0% 9%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 9%;
+  --primary: 221 83% 53%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 240 5% 96%;
+  --secondary-foreground: 0 0% 9%;
+  --muted: 240 5% 96%;
+  --muted-foreground: 0 0% 45%;
+  --accent: 240 5% 96%;
+  --accent-foreground: 0 0% 9%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 0 0% 90%;
+  --input: 0 0% 90%;
+  --ring: 221 83% 53%;
 }
 
-[data-theme="dark"] {
+[data-theme="dark"],
+.dark {
   /* Graphite Dark Ramp */
   --bg-canvas: #19191b;
   --bg-sidebar: #0f0f10;
@@ -136,6 +159,27 @@
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.32);
   --shadow-md: 0 4px 12px 0 rgba(0, 0, 0, 0.36);
   --shadow-lg: 0 8px 24px 0 rgba(0, 0, 0, 0.45);
+
+  /* shadcn/ui semantic tokens mapped to SkillTwin Graphite Dark ramp */
+  --background: 240 4% 10%;
+  --foreground: 0 0% 93%;
+  --card: 240 4% 10%;
+  --card-foreground: 0 0% 93%;
+  --popover: 240 4% 10%;
+  --popover-foreground: 0 0% 93%;
+  --primary: 217 91% 60%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 240 3% 14%;
+  --secondary-foreground: 0 0% 93%;
+  --muted: 240 3% 14%;
+  --muted-foreground: 240 3% 53%;
+  --accent: 240 3% 14%;
+  --accent-foreground: 0 0% 93%;
+  --destructive: 358 75% 59%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 4% 20%;
+  --input: 240 4% 20%;
+  --ring: 217 91% 60%;
 }
 
 /* Smooth Theme Switch Animation (View Transitions radial reveal + CSS fallback) */
@@ -151,7 +195,7 @@
 
 ::view-transition-new(root) {
   z-index: 9999;
-  animation: theme-circle-reveal 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: theme-circle-reveal 700ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 @keyframes theme-circle-reveal {
@@ -166,8 +210,8 @@
 html.theme-transitioning body,
 html.theme-transitioning body * {
   transition-property: background-color, border-color, color, fill, stroke !important;
-  transition-duration: 260ms !important;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition-duration: 520ms !important;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -926,4 +970,91 @@ code, pre, .font-mono {
 [data-theme="dark"] .text-red-800,
 [data-theme="dark"] .text-red-700 {
   color: var(--color-gap-text) !important;
+}
+
+@layer base {
+  .theme {
+    --animate-marquee: marquee var(--duration) infinite linear;
+    --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
+    --color-chart-line-primary: var(--chart-line-primary);
+    --color-chart-line-secondary: var(--chart-line-secondary);
+    --color-chart-brush-border: var(--chart-brush-border);
+    --color-chart-tooltip-background: var(--chart-tooltip-background);
+    --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+    --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+    --color-chart-scale-02: var(--chart-scale-02);
+    --color-chart-scale-03: var(--chart-scale-03);
+    --color-chart-scale-04: var(--chart-scale-04);
+    --color-chart-scale-05: var(--chart-scale-05);
+  }
+  :root {
+    --chart-1: hsl(221 83% 53%);
+    --chart-2: hsl(142 71% 45%);
+    --chart-3: hsl(32 95% 44%);
+    --chart-4: hsl(0 72% 51%);
+    --chart-5: hsl(240 5% 45%);
+    --chart-positive: hsl(142 71% 45%);
+    --chart-negative: hsl(0 72% 51%);
+    --chart-background: hsl(0 0% 100%);
+    --chart-foreground: hsl(0 0% 9%);
+    --chart-foreground-muted: hsl(0 0% 45%);
+    --chart-line-primary: var(--chart-1);
+    --chart-line-secondary: var(--chart-2);
+    --chart-crosshair: hsl(221 83% 53%);
+    --chart-grid: hsl(0 0% 90%);
+    --chart-brush-border: var(--chart-grid);
+    --chart-tooltip-background: hsl(var(--popover));
+    --chart-tooltip-foreground: hsl(var(--popover-foreground));
+    --chart-tooltip-muted: hsl(var(--muted-foreground));
+    --chart-marker-background: hsl(240 5% 96%);
+    --chart-marker-border: hsl(0 0% 83%);
+    --chart-marker-foreground: hsl(0 0% 9%);
+    --chart-label: hsl(0 0% 45%);
+    --chart-scale-mix: hsl(0 0% 100%);
+    --chart-scale-01: hsl(0 0% 92%);
+    --chart-scale-02: color-mix(in oklab, var(--chart-1) 35%, var(--chart-scale-mix));
+    --chart-scale-03: color-mix(in oklab, var(--chart-1) 55%, var(--chart-scale-mix));
+    --chart-scale-04: color-mix(in oklab, var(--chart-1) 78%, var(--chart-scale-mix));
+    --chart-scale-05: var(--chart-1);
+    --chart-scale-pattern-color: hsl(0 0% 100%);
+    --chart-indicator-color: hsl(0 0% 9%);
+    --chart-indicator-secondary-color: hsl(0 0% 91%);
+    --chart-marker-badge-background: hsl(0 0% 9%);
+    --chart-marker-badge-foreground: hsl(0 0% 93%);
+    --chart-segment-background: hsl(0 0% 45% / 0.06);
+    --chart-segment-line: hsl(0 0% 45% / 0.25);
+  }
+  .dark,
+  [data-theme="dark"] {
+    --chart-1: hsl(217 91% 60%);
+    --chart-2: hsl(152 50% 53%);
+    --chart-3: hsl(38 92% 50%);
+    --chart-4: hsl(358 75% 59%);
+    --chart-5: hsl(240 3% 64%);
+    --chart-positive: hsl(152 50% 53%);
+    --chart-negative: hsl(358 75% 59%);
+    --chart-background: hsl(240 4% 10%);
+    --chart-foreground: hsl(0 0% 93%);
+    --chart-foreground-muted: hsl(240 3% 53%);
+    --chart-crosshair: hsl(217 91% 60%);
+    --chart-grid: hsl(240 4% 20%);
+    --chart-brush-border: var(--chart-grid);
+    --chart-marker-background: hsl(240 3% 14%);
+    --chart-marker-border: hsl(240 4% 24%);
+    --chart-marker-foreground: hsl(0 0% 93%);
+    --chart-label: hsl(240 3% 64%);
+    --chart-scale-mix: hsl(240 3% 14%);
+    --chart-scale-01: hsl(240 4% 20%);
+    --chart-scale-02: color-mix(in oklab, var(--chart-1) 35%, var(--chart-scale-mix));
+    --chart-scale-03: color-mix(in oklab, var(--chart-1) 55%, var(--chart-scale-mix));
+    --chart-scale-04: color-mix(in oklab, var(--chart-1) 78%, var(--chart-scale-mix));
+    --chart-scale-05: var(--chart-1);
+    --chart-scale-pattern-color: hsl(240 4% 10%);
+    --chart-indicator-color: hsl(0 0% 93%);
+    --chart-indicator-secondary-color: hsl(240 4% 10%);
+    --chart-marker-badge-background: hsl(0 0% 93%);
+    --chart-marker-badge-foreground: hsl(240 4% 10%);
+    --chart-segment-background: hsl(240 3% 53% / 0.16);
+    --chart-segment-line: hsl(0 0% 93% / 0.25);
+  }
 }
