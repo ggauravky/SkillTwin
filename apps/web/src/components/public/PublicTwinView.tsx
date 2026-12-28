@@ -12,7 +12,6 @@ import {
   Target,
   Zap,
   ExternalLink,
-  Terminal,
   Loader2,
   Share2,
 } from "lucide-react";
@@ -20,7 +19,7 @@ import type { PublicTwinProfile, RecruiterMatchResponse } from "@skilltwin/contr
 import { getPublicTwinProfile, matchRecruiterJobDescription } from "../../api/client.js";
 import { Button } from "../common/Button.js";
 import { Badge } from "../common/Badge.js";
-import { ThemeToggle } from "../common/ThemeToggle.js";
+import { SiteNavbar } from "../layout/SiteNavbar.js";
 
 interface PublicTwinViewProps {
   username: string;
@@ -216,37 +215,26 @@ export const PublicTwinView: React.FC<PublicTwinViewProps> = ({
         </div>
       )}
 
-      {/* Top Header Navigation */}
-      <header className="border-b border-border-subtle bg-surface-canvas sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto min-h-[56px] px-4 sm:px-6 py-2 flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => onNavigate("landing")}
-              className="flex items-center gap-2 bg-transparent border-0 p-0 cursor-pointer text-left"
-            >
-              <span className="w-7 h-7 rounded-sm bg-brand-blue flex items-center justify-center text-white shrink-0">
-                <Terminal size={15} strokeWidth={1.5} />
-              </span>
-              <span className="text-base font-semibold tracking-tight text-content-primary">
-                Skill<span className="text-brand-blue">Twin</span>
-              </span>
-            </button>
-            <Badge variant="match">
-              <span className="w-1.5 h-1.5 rounded-full bg-status-success inline-block" />
-              <span>Verified Dossier</span>
-            </Badge>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <ThemeToggle />
-
+      {/* Shared Floating Glass Navbar with Reading Progress */}
+      <SiteNavbar
+        onLogoClick={() => onNavigate("landing")}
+        logoSize="sm"
+        leftSlot={
+          <Badge variant="match" className="hidden sm:inline-flex">
+            <span className="w-1.5 h-1.5 rounded-full bg-status-success inline-block" />
+            <span>Verified Dossier</span>
+          </Badge>
+        }
+        rightSlot={
+          <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
               icon={<Link2 size={14} strokeWidth={1.5} />}
               onClick={handleCopyLink}
+              className="!rounded-full"
             >
-              Copy URL
+              <span className="hidden sm:inline">Copy URL</span>
             </Button>
 
             <Button
@@ -254,6 +242,7 @@ export const PublicTwinView: React.FC<PublicTwinViewProps> = ({
               size="sm"
               icon={<Share2 size={14} strokeWidth={1.5} />}
               onClick={handleShareLinkedIn}
+              className="hidden md:inline-flex !rounded-full"
             >
               Share Dossier
             </Button>
@@ -264,6 +253,7 @@ export const PublicTwinView: React.FC<PublicTwinViewProps> = ({
                 size="sm"
                 icon={<Pencil size={14} strokeWidth={1.5} />}
                 onClick={() => onNavigate("profile")}
+                className="!rounded-full"
               >
                 Edit Settings
               </Button>
@@ -273,13 +263,14 @@ export const PublicTwinView: React.FC<PublicTwinViewProps> = ({
                 size="sm"
                 icon={<Zap size={14} strokeWidth={1.5} />}
                 onClick={() => onNavigate("signup")}
+                className="!rounded-full"
               >
                 Claim Your Twin
               </Button>
             )}
           </div>
-        </div>
-      </header>
+        }
+      />
 
       {/* Main Container */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 pb-20 space-y-8">

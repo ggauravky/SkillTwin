@@ -6,7 +6,6 @@ import {
   Briefcase,
   GitCompare,
   FileCheck2,
-  Terminal,
   ShieldCheck,
   Layers,
   MessageSquare,
@@ -17,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { ActiveScreen } from "../../types/navigation.js";
+import { SkillTwinLogo } from "../common/SkillTwinLogo.js";
 
 interface SidebarProps {
   currentScreen: ActiveScreen;
@@ -89,12 +89,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className="brand-title cursor-pointer bg-transparent border-0 p-0 text-left"
           onClick={() => handleNavClick("dashboard")}
         >
-          <span className="w-7 h-7 rounded-sm bg-brand-blue flex items-center justify-center text-white shrink-0">
-            <Terminal size={15} strokeWidth={1.5} />
-          </span>
-          <span>
-            Skill<span className="text-brand-blue">Twin</span>
-          </span>
+          <SkillTwinLogo size="md" />
         </button>
 
         <div className="flex items-center gap-2">

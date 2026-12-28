@@ -1,6 +1,6 @@
 import React from "react";
-import { ArrowLeft, Terminal, ShieldCheck, FileText, Cookie, Cpu } from "lucide-react";
-import { ThemeToggle } from "../common/ThemeToggle.js";
+import { ArrowLeft, ShieldCheck, FileText, Cookie, Cpu } from "lucide-react";
+import { SiteNavbar } from "../layout/SiteNavbar.js";
 import { Button } from "../common/Button.js";
 
 export type PolicyType = "privacy" | "terms" | "cookies" | "ai_policy";
@@ -166,42 +166,28 @@ export const PolicyPageView: React.FC<PolicyPageViewProps> = ({
 
   return (
     <div className="min-h-screen bg-surface-subtle text-content-primary flex flex-col" data-testid={`policy-page-${policy}`}>
-      {/* Header */}
-      <header className="border-b border-border-subtle bg-surface-canvas sticky top-0 z-30">
-        <div className="max-w-5xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => onNavigate("landing")}
-              className="flex items-center gap-2.5 text-content-primary hover:opacity-80 transition-opacity"
-            >
-              <div className="w-7 h-7 rounded-sm bg-brand-blue flex items-center justify-center text-white shrink-0">
-                <Terminal size={15} strokeWidth={1.5} />
-              </div>
-              <span className="text-base font-semibold tracking-tight">
-                Skill<span className="text-brand-blue">Twin</span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate("landing")}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-content-secondary hover:text-content-primary transition-colors"
-              data-testid="policy-back-home-btn"
-            >
-              <ArrowLeft size={15} strokeWidth={1.5} />
-              <span>Back to Home</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <ThemeToggle />
-            <Button variant="primary" size="sm" onClick={onEnterApp}>
-              Open Workspace
-            </Button>
-          </div>
-        </div>
-      </header>
+      {/* Shared Floating Glass Navbar with Reading Progress */}
+      <SiteNavbar
+        onLogoClick={() => onNavigate("landing")}
+        logoSize="sm"
+        maxWidthClass="max-w-5xl"
+        leftSlot={
+          <button
+            type="button"
+            onClick={() => onNavigate("landing")}
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-content-secondary hover:text-content-primary transition-colors"
+            data-testid="policy-back-home-btn"
+          >
+            <ArrowLeft size={15} strokeWidth={1.5} />
+            <span className="hidden sm:inline">Back to Home</span>
+          </button>
+        }
+        rightSlot={
+          <Button variant="primary" size="sm" onClick={onEnterApp} className="!rounded-full">
+            Open Workspace
+          </Button>
+        }
+      />
 
       {/* Main Legal Document */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-12 space-y-8">
