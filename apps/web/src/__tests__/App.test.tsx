@@ -4,6 +4,9 @@ import React from "react";
 
 vi.mock("@clerk/react", () => ({
   ClerkProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  ClerkLoading: () => null,
+  ClerkFailed: () => null,
+  ClerkLoaded: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   SignIn: () => <div data-testid="clerk-signin-widget">Clerk SignIn</div>,
   SignUp: () => <div data-testid="clerk-signup-widget">Clerk SignUp</div>,
   UserButton: Object.assign(

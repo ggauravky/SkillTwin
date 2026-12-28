@@ -26,9 +26,9 @@ if (rootElement) {
       <ClerkProvider
         publishableKey={PUBLISHABLE_KEY || undefined}
         appearance={clerkAppearance}
-        signInFallbackRedirectUrl="#/dashboard"
-        signUpFallbackRedirectUrl="#/dashboard"
-        afterSignOutUrl="#/"
+        signInFallbackRedirectUrl="/#/dashboard"
+        signUpFallbackRedirectUrl="/#/dashboard"
+        afterSignOutUrl="/#/"
       >
         <App />
       </ClerkProvider>

@@ -12,10 +12,37 @@ try {
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// Load root repository .env first, then local apps/api .env
-dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
+
+const managedKeys = [
+  "NODE_ENV",
+  "API_PORT",
+  "PORT",
+  "API_BASE_URL",
+  "WEB_ORIGIN",
+  "GEMINI_API_KEY",
+  "GEMINI_APIKEY",
+  "MONGODB_URI",
+  "CLERK_PUBLISHABLE_KEY",
+  "VITE_CLERK_PUBLISHABLE_KEY",
+  "CLERK_SECRET_KEY",
+  "CLERK_WEBHOOK_SIGNING_SECRET",
+];
+
+function clearBlankEnvVars() {
+  for (const key of managedKeys) {
+    if (process.env[key] !== undefined && !process.env[key]!.trim()) {
+      delete process.env[key];
+    }
+  }
+}
+
+// Load package-local apps/api/.env first, then fill missing values from root .env
+dotenv.config({ path: path.resolve(__dirname, "../.env") });
+clearBlankEnvVars();
 dotenv.config({ path: path.resolve(process.cwd(), ".env") });
-dotenv.config();
+clearBlankEnvVars();
+dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
+clearBlankEnvVars();
 
 // Normalize GEMINI_APIKEY vs GEMINI_API_KEY and PORT vs API_PORT
 if (!process.env.GEMINI_API_KEY && process.env.GEMINI_APIKEY) {
