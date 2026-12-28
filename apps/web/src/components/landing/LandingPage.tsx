@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import {
-  Terminal,
   ArrowRight,
   LayoutDashboard,
   FileText,
@@ -15,9 +14,10 @@ import {
   Sliders,
   UploadCloud,
   Check,
+  Copy,
   Pause,
   Play,
-  ChevronDown,
+  Plus,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "../common/Button.js";
@@ -158,51 +158,112 @@ const VERIFICATION_TIERS = [
     tier: "Strong Match",
     meaning: "Required or preferred skill verified with detailed work, project, or repository proof.",
     scoreRule: "Full weight",
+    weightCode: "1.00",
+    dotColor: "bg-status-success",
+    toneText: "text-status-success",
+    barWidth: "92%",
+    barColor: "bg-status-success",
+    sampleSkill: "React & TypeScript",
+    sampleClaim: "Built TypeScript + React workspace dashboard serving 40k weekly engineers.",
+    sampleCheck: "Corroborated across Linear Labs work bullet and PulseEngine repository stack.",
+    sampleAction: "Keep prominent near the top of your summary and experience bullets.",
   },
   {
     tier: "Partial Match",
     meaning: "Related stack evidenced, or proficiency sits one level below the target role requirement.",
     scoreRule: "Partial credit",
+    weightCode: "0.55",
+    dotColor: "bg-brand-blue",
+    toneText: "text-brand-blue",
+    barWidth: "62%",
+    barColor: "bg-brand-blue",
+    sampleSkill: "PostgreSQL Performance",
+    sampleClaim: "Used PostgreSQL for application CRUD endpoints and schema migrations.",
+    sampleCheck: "Database usage is verified, but indexing/query-tuning depth is below Senior JD bar.",
+    sampleAction: "Clarify real indexing, query plans, or migration work you directly executed.",
   },
   {
     tier: "Weak Evidence",
     meaning: "Technology appears only inside a skills comma-list without supporting bullet or code context.",
     scoreRule: "Flagged for proof",
+    weightCode: "0.35",
+    dotColor: "bg-status-warning",
+    toneText: "text-status-warning",
+    barWidth: "35%",
+    barColor: "bg-status-warning",
+    sampleSkill: "Docker",
+    sampleClaim: "Listed under Technical Skills: \"JavaScript, React, Node.js, Docker\".",
+    sampleCheck: "No Dockerfile, compose setup, or container deployment bullet found in evidence.",
+    sampleAction: "Add real containerization context from a project or build a small proof repo.",
   },
   {
     tier: "Critical Gap",
     meaning: "Mandatory requirement from the target job description absent from all uploaded evidence.",
     scoreRule: "Priority action",
+    weightCode: "0.00",
+    dotColor: "bg-status-error",
+    toneText: "text-status-error",
+    barWidth: "0%",
+    barColor: "bg-status-error",
+    sampleSkill: "Automated Testing",
+    sampleClaim: "Not detected anywhere in resume text, projects, or connected repos.",
+    sampleCheck: "Target JD marks unit & integration testing (Vitest/Jest) as mandatory.",
+    sampleAction: "Do not add silently — ship a tested suite first or target roles matching your proof.",
   },
   {
     tier: "Optional",
     meaning: "Nice-to-have preference from the job description that does not block core readiness.",
     scoreRule: "Non-blocking",
+    weightCode: "Bonus",
+    dotColor: "bg-content-muted",
+    toneText: "text-content-secondary",
+    barWidth: "20%",
+    barColor: "bg-border-strong",
+    sampleSkill: "GraphQL",
+    sampleClaim: "Preferred bonus listed in the JD; REST APIs are already strongly evidenced.",
+    sampleCheck: "Missing preference does not penalize your mandatory alignment score.",
+    sampleAction: "Treat as a secondary learning goal after closing mandatory gaps.",
   },
 ];
 
 const FAQ_ITEMS = [
   {
+    index: "01",
+    category: "Evidence",
     question: "Does SkillTwin invent experience or fake percentages on my resume?",
     answer:
       "No. Optimization rules and schema validation restrict every rewrite to tools, projects, and responsibilities present in your uploaded resume. Missing mandatory skills are flagged transparently instead of added silently.",
   },
   {
+    index: "02",
+    category: "Privacy",
     question: "Does verification require write access to my GitHub repositories?",
     answer:
       "No. SkillTwin queries public GitHub repository metadata strictly in read-only mode via the REST API. Any optional access token entered for private checks is held in memory only during that scan.",
   },
   {
+    index: "03",
+    category: "Studio",
     question: "What is the difference between Virtual Visual Studio and LaTeX Studio?",
     answer:
       "Both live inside the same editor workspace: Visual Studio gives you clean form controls for Profile, Summary, Skills, Work Experience, and Projects, while Raw LaTeX Studio lets you tweak templates (Jake's Resume, Minimalist, Executive) and compile a single-column ATS PDF live.",
   },
   {
+    index: "04",
+    category: "Privacy",
     question: "How is my resume and job description data isolated?",
     answer:
       "Authentication runs through Clerk, and each workspace is scoped by your verified account identifier with local snapshot caching so refreshes never discard your in-progress edits.",
   },
 ];
+
+const STUDIO_TEMPLATES = [
+  { id: "jakes" as const, label: "Jake's Resume", texName: "jakes-resume", align: "center" as const },
+  { id: "minimal" as const, label: "Minimalist", texName: "minimal-ats", align: "left" as const },
+  { id: "executive" as const, label: "Executive", texName: "executive-standard", align: "rule" as const },
+];
+
+const STUDIO_SKILLS = ["TypeScript", "React", "Node.js", "PostgreSQL", "Redis"];
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate }) => {
   const [activeScreen, setActiveScreen] = useState<ShowcaseScreenId>("dashboard");
@@ -210,7 +271,53 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
   const [activeWorkflowIdx, setActiveWorkflowIdx] = useState(0);
   const [isWorkflowPlaying, setIsWorkflowPlaying] = useState(true);
   const [studioTab, setStudioTab] = useState<"virtual" | "latex">("virtual");
+  const [studioMode, setStudioMode] = useState<"visual" | "tex">("visual");
+  const [studioTemplate, setStudioTemplate] = useState<"jakes" | "minimal" | "executive">("jakes");
+  const [studioMargin, setStudioMargin] = useState<"normal" | "compact">("normal");
+  const [studioPrioritized, setStudioPrioritized] = useState<string[]>([
+    "TypeScript",
+    "React",
+    "PostgreSQL",
+  ]);
+  const [studioRewriteOn, setStudioRewriteOn] = useState(true);
+  const [studioCopied, setStudioCopied] = useState(false);
+  const [activeTierIdx, setActiveTierIdx] = useState(0);
+  const [faqCategory, setFaqCategory] = useState<"All" | "Evidence" | "Studio" | "Privacy">("All");
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+
+  const activeTier = VERIFICATION_TIERS[activeTierIdx] || VERIFICATION_TIERS[0];
+  const activeTemplateSpec =
+    STUDIO_TEMPLATES.find((t) => t.id === studioTemplate) || STUDIO_TEMPLATES[0];
+  const filteredFaqs =
+    faqCategory === "All"
+      ? FAQ_ITEMS
+      : FAQ_ITEMS.filter((item) => item.category === faqCategory);
+  const studioBullet = studioRewriteOn
+    ? "Engineered Node.js REST APIs with indexed PostgreSQL queries and Redis caching, cutting p95 latency by 38%."
+    : "Worked on backend APIs and PostgreSQL database queries for the dashboard.";
+  const studioTexSnippet = `\\documentclass[letterpaper,${studioMargin === "compact" ? "10pt" : "11pt"}]{article}
+% Template: ${activeTemplateSpec.texName}
+\\section{Technical Skills}
+  \\textbf{Core:} ${studioPrioritized.join(", ") || "TypeScript, React"}
+\\section{Experience}
+  \\resumeSubheading{Senior Full Stack Engineer}{2022 -- Present}
+    {Linear Labs}{San Francisco, CA}
+  \\resumeItem{${studioBullet}}`;
+  const estimatedLines = studioMargin === "compact" ? 41 : 46;
+
+  const toggleStudioSkill = (skill: string) => {
+    setStudioPrioritized((prev) =>
+      prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill]
+    );
+  };
+
+  const handleCopyStudioTex = () => {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(studioTexSnippet).catch(() => {});
+    }
+    setStudioCopied(true);
+    window.setTimeout(() => setStudioCopied(false), 1600);
+  };
 
   const activeTabSpec =
     SHOWCASE_TABS.find((t) => t.id === activeScreen) || SHOWCASE_TABS[0];
@@ -282,7 +389,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
       <main id="top" className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-12 md:pt-16 pb-20">
         {/* 1. Centered Hero Quote & Core Actions */}
         <section className="text-center max-w-3xl mx-auto pb-12">
-          <h1 className="text-4xl sm:text-5xl lg:text-[58px] font-medium tracking-[-0.03em] leading-[1.06] text-content-primary mb-5">
+          <h1 className="text-[34px] sm:text-5xl lg:text-[58px] font-medium tracking-[-0.03em] leading-[1.08] text-content-primary mb-5">
             See what your resume actually proves before you apply.
           </h1>
 
@@ -355,15 +462,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
             </div>
 
             {/* Real Application Shell: Left Sidebar + Main Workspace Canvas */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
+            <div className="grid grid-cols-1 lg:grid-cols-12 lg:min-h-[540px]">
               {/* Left Sidebar (Mirrors Real SkillTwin Navigation) */}
               <aside className="lg:col-span-3 border-b lg:border-b-0 lg:border-r border-border-subtle bg-surface-subtle/60 p-3 flex flex-col justify-between gap-4">
                 <div className="space-y-3">
                   <div className="px-2 py-1.5 flex items-center justify-between border-b border-border-subtle">
                     <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-sm bg-brand-blue flex items-center justify-center text-white shrink-0">
-                        <Terminal size={13} strokeWidth={1.5} />
-                      </span>
+                      <SkillTwinLogo size="sm" showWordmark={false} />
                       <span className="text-sm font-medium text-content-primary">SkillTwin</span>
                     </div>
                     <span className="text-xs font-mono text-content-muted">v0.2</span>
@@ -541,7 +646,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
                           <p className="text-xs text-content-secondary leading-relaxed">
                             Strong alignment on React, TypeScript, Node.js, and PostgreSQL across 2 roles and 3 projects. Adding unit test coverage closes your only mandatory blocker.
                           </p>
-                          <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs font-mono tabular-nums">
                             <div className="p-2 rounded-sm bg-surface-canvas border border-border-subtle">
                               Alignment: 31.2 pts
                             </div>
@@ -580,13 +685,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
                   {activeScreen === "resume" && (
                     <div className="space-y-4">
                       {/* 4-Step Ingestion Bar (Matching Screenshot #2) */}
-                      <div className="p-3 rounded-lg bg-surface-subtle border border-border-subtle flex items-center justify-between text-xs">
+                      <div className="p-3 rounded-lg bg-surface-subtle border border-border-subtle flex flex-wrap items-center gap-x-2.5 gap-y-1.5 sm:justify-between text-xs">
                         <span className="font-medium text-brand-blue">1. Upload PDF / Text</span>
-                        <span className="text-content-muted">→</span>
+                        <span className="text-content-muted hidden sm:inline" aria-hidden="true">→</span>
                         <span className="text-content-secondary">2. Extract Entities</span>
-                        <span className="text-content-muted">→</span>
+                        <span className="text-content-muted hidden sm:inline" aria-hidden="true">→</span>
                         <span className="text-content-secondary">3. Skill Matrix</span>
-                        <span className="text-content-muted">→</span>
+                        <span className="text-content-muted hidden sm:inline" aria-hidden="true">→</span>
                         <span className="text-status-success font-medium">4. Preview Ready</span>
                       </div>
 
@@ -624,7 +729,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
                           <div className="space-y-1.5 text-xs">
                             <div className="font-medium text-content-primary">Work Experience</div>
                             <div className="p-2.5 rounded-sm bg-surface-canvas border border-border-subtle space-y-1">
-                              <div className="flex justify-between font-medium text-content-primary">
+                              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 font-medium text-content-primary">
                                 <span>Senior Full Stack Engineer · Linear Labs</span>
                                 <span className="font-mono text-content-muted">2022–Present</span>
                               </div>
@@ -721,7 +826,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
                           { skill: "Docker", tier: "Weak Evidence", note: "Mentioned in project stack; no deployment or container bullet", pct: "48%", dot: "bg-status-warning" },
                           { skill: "Automated Testing", tier: "Critical Gap", note: "Mandatory in JD; missing from resume work & project history", pct: "0%", dot: "bg-status-error" },
                         ].map((item) => (
-                          <div key={item.skill} className="px-4 py-3 flex items-center justify-between gap-4 text-xs">
+                          <div key={item.skill} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 text-xs">
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 font-medium text-content-primary">
                                 <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${item.dot}`} />
@@ -729,7 +834,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
                               </div>
                               <div className="text-content-secondary mt-0.5 pl-3.5">{item.note}</div>
                             </div>
-                            <div className="text-right shrink-0">
+                            <div className="flex sm:flex-col items-center sm:items-end gap-2 sm:gap-0 pl-3.5 sm:pl-0 shrink-0">
                               <div className="font-mono text-content-primary tabular-nums">{item.pct}</div>
                               <div className="text-content-muted">{item.tier}</div>
                             </div>
@@ -768,7 +873,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
                         <div className="diff-improved">
                           + Engineered Node.js REST APIs with indexed PostgreSQL queries and Redis caching, cutting p95 latency by 38%.
                         </div>
-                        <div className="pt-1 flex items-center justify-between text-content-muted">
+                        <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-content-muted">
                           <span>Skills order: TypeScript, React, Node.js, PostgreSQL moved first for JD match</span>
                           <span className="font-mono text-status-success">Verified fact</span>
                         </div>
@@ -952,7 +1057,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
                       aria-current={isActive ? "step" : undefined}
                       className={`w-full text-left relative rounded-lg border p-4 transition-[background-color,border-color,transform] duration-300 ease-out ${
                         isActive
-                          ? "bg-surface-canvas border-border-active-soft shadow-sm translate-x-1"
+                          ? "bg-surface-canvas border-border-active-soft shadow-sm lg:translate-x-1"
                           : "bg-surface-canvas/60 border-border-subtle hover:bg-surface-canvas hover:border-border-strong"
                       }`}
                     >
@@ -1093,177 +1198,575 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
           </div>
         </section>
 
-        {/* 4. Dedicated Section: Virtual Visual Studio & LaTeX Studio + Core Capabilities */}
+        {/* 4. Dedicated Section: Virtual Visual Studio & LaTeX Studio together */}
         <section id="capabilities" className="py-16 border-b border-border-subtle">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-content-primary mb-2.5">
+          <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
+            <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.025em] text-content-primary">
               Virtual Visual Studio and LaTeX Studio together
             </h2>
             <p className="text-base text-content-secondary leading-relaxed">
-              No need to jump to external resume builders or Overleaf. Configure content visually or refine LaTeX directly with live PDF compilation.
+              Configure resume content visually or edit raw LaTeX directly. Every toggle stays synchronized with your live 1-page ATS preview.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            <div className="lg:col-span-6 bg-surface-canvas border border-border-subtle rounded-lg p-6 space-y-3">
-              <div className="flex items-center gap-2.5 text-content-primary">
-                <Sliders size={16} strokeWidth={1.5} className="text-brand-blue shrink-0" />
-                <h3 className="text-lg font-medium">Virtual Visual Resume Studio</h3>
+          <div className="bg-surface-canvas border border-border-subtle rounded-xl shadow-sm overflow-hidden">
+            {/* Minimal Workbench Top Bar */}
+            <div className="px-4 sm:px-5 py-3 border-b border-border-subtle bg-surface-subtle flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex items-center p-0.5 rounded-full bg-surface-canvas border border-border-subtle">
+                <button
+                  type="button"
+                  onClick={() => setStudioMode("visual")}
+                  className={`px-3.5 py-1 rounded-full text-xs font-medium transition-[background-color,color] duration-200 ${
+                    studioMode === "visual"
+                      ? "bg-surface-muted text-content-primary"
+                      : "text-content-secondary hover:text-content-primary"
+                  }`}
+                >
+                  Visual Studio
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStudioMode("tex")}
+                  className={`px-3.5 py-1 rounded-full text-xs font-medium transition-[background-color,color] duration-200 ${
+                    studioMode === "tex"
+                      ? "bg-surface-muted text-content-primary"
+                      : "text-content-secondary hover:text-content-primary"
+                  }`}
+                >
+                  Raw LaTeX (.tex)
+                </button>
               </div>
-              <p className="text-sm sm:text-[15px] text-content-secondary leading-relaxed">
-                Edit your Profile, Summary, Skills tags, Work Experience bullets, Projects, and Education inside structured form tabs. Every edit updates your synced LaTeX template automatically and persists across refreshes.
-              </p>
-              <div className="pt-2 space-y-1.5 text-xs text-content-secondary">
-                <div className="flex items-center gap-2">
-                  <Check size={14} strokeWidth={1.5} className="text-status-success shrink-0" />
-                  <span>Direct inline editing + free Gemini AI JD-tailoring</span>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="inline-flex items-center p-0.5 rounded-md bg-surface-canvas border border-border-subtle">
+                  {STUDIO_TEMPLATES.map((tpl) => {
+                    const active = tpl.id === studioTemplate;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => setStudioTemplate(tpl.id)}
+                        className={`px-2.5 py-1 rounded-sm font-medium transition-[background-color,color] duration-200 ${
+                          active
+                            ? "bg-brand-light text-brand-blue"
+                            : "text-content-secondary hover:text-content-primary"
+                        }`}
+                      >
+                        {tpl.label}
+                      </button>
+                    );
+                  })}
                 </div>
-                <div className="flex items-center gap-2">
-                  <Check size={14} strokeWidth={1.5} className="text-status-success shrink-0" />
-                  <span>Merges accepted/rejected bullet recommendations cleanly</span>
-                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setStudioMargin((m) => (m === "normal" ? "compact" : "normal"))}
+                  className="px-2.5 py-1 rounded-md border border-border-subtle bg-surface-canvas font-mono text-content-secondary hover:text-content-primary hover:border-border-strong transition-colors"
+                >
+                  Margin: {studioMargin === "normal" ? "0.5in" : "0.35in"}
+                </button>
               </div>
             </div>
 
-            <div className="lg:col-span-6 bg-surface-canvas border border-border-subtle rounded-lg p-6 space-y-3">
-              <div className="flex items-center gap-2.5 text-content-primary">
-                <FileCode size={16} strokeWidth={1.5} className="text-brand-blue shrink-0" />
-                <h3 className="text-lg font-medium">LaTeX Studio &amp; Live ATS PDF Compiler</h3>
-              </div>
-              <p className="text-sm sm:text-[15px] text-content-secondary leading-relaxed">
-                Switch between Jake&apos;s Resume, Minimalist Swiss, and Executive Standard templates. Choose font families and margins, track your 1-page line budget, inspect raw `.tex`, and download a machine-readable ATS PDF.
-              </p>
-              <div className="pt-2 space-y-1.5 text-xs text-content-secondary">
-                <div className="flex items-center gap-2">
-                  <Check size={14} strokeWidth={1.5} className="text-status-success shrink-0" />
-                  <span>Pre-sanitized LaTeX links &amp; UTF-8 Unicode glyph mapping</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Check size={14} strokeWidth={1.5} className="text-status-success shrink-0" />
-                  <span>Live PDF preview iframe + one-click `.pdf` and `.tex` export</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+            {/* Dual-Pane Live Sync Workbench */}
+            <div className="grid grid-cols-1 lg:grid-cols-12">
+              {/* Left Pane: Visual Controls or Raw .tex */}
+              <div className="lg:col-span-6 p-5 sm:p-6 border-b lg:border-b-0 lg:border-r border-border-subtle bg-surface-canvas">
+                <div key={studioMode} className="space-y-4 animate-stage-enter">
+                  {studioMode === "visual" ? (
+                    <>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-sm font-medium text-content-primary">
+                          <Sliders size={15} strokeWidth={1.5} className="text-brand-blue" />
+                          <span>Interactive Form Controls</span>
+                        </div>
+                        <span className="text-xs font-mono text-content-muted">Synced to .tex</span>
+                      </div>
 
-        {/* 5. Verification Model & Classification Table */}
-        <section id="verification-model" className="py-16 border-b border-border-subtle grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-5 space-y-3">
-            <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-content-primary">
-              Five transparent verification tiers
-            </h2>
-            <p className="text-sm sm:text-base text-content-secondary leading-relaxed">
-              SkillTwin separates skills proven in engineering work from unverified list entries so you know what to back up before submitting an application.
-            </p>
-          </div>
+                      <div className="space-y-2">
+                        <div className="text-xs text-content-secondary">
+                          Prioritize skills for target role
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {STUDIO_SKILLS.map((skill) => {
+                            const active = studioPrioritized.includes(skill);
+                            return (
+                              <button
+                                key={skill}
+                                type="button"
+                                onClick={() => toggleStudioSkill(skill)}
+                                aria-pressed={active}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-[background-color,border-color,color] duration-200 ${
+                                  active
+                                    ? "bg-brand-light text-brand-blue border-border-active-soft"
+                                    : "bg-surface-subtle text-content-secondary border-border-subtle hover:border-border-strong hover:text-content-primary"
+                                }`}
+                              >
+                                {active && <Check size={12} strokeWidth={2} />}
+                                <span>{skill}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
 
-          <div className="lg:col-span-7 bg-surface-canvas border border-border-subtle rounded-lg divide-y divide-border-subtle">
-            {VERIFICATION_TIERS.map((item) => (
-              <div
-                key={item.tier}
-                className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-6"
-              >
-                <div className="space-y-0.5 min-w-0">
-                  <div className="text-sm font-medium text-content-primary">{item.tier}</div>
-                  <p className="text-sm text-content-secondary leading-relaxed">{item.meaning}</p>
-                </div>
-                <span className="text-xs font-mono text-content-muted shrink-0">
-                  {item.scoreRule}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
+                      <div className="p-3.5 rounded-lg bg-surface-subtle border border-border-subtle space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-content-primary">
+                            Work Bullet · Linear Labs
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setStudioRewriteOn((prev) => !prev)}
+                            className="text-xs font-mono text-brand-blue hover:underline"
+                          >
+                            {studioRewriteOn ? "Show original" : "Apply grounded rewrite"}
+                          </button>
+                        </div>
+                        <p className="text-xs text-content-secondary leading-relaxed">
+                          {studioBullet}
+                        </p>
+                      </div>
 
-        {/* 6. Concise FAQ Accordion */}
-        <section id="faq" className="py-16 border-b border-border-subtle grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-4 space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-content-primary">
-              Common questions
-            </h2>
-            <p className="text-sm text-content-secondary">
-              How evidence analysis, Visual &amp; LaTeX Studio, and privacy work.
-            </p>
-          </div>
+                      <div className="pt-1 flex items-center justify-between text-xs text-content-muted">
+                        <span>Zero-fabrication rewrite guard active</span>
+                        <span className="font-mono text-status-success">Auto-saved</span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-sm font-medium text-content-primary">
+                          <FileCode size={15} strokeWidth={1.5} className="text-brand-blue" />
+                          <span className="font-mono">resume.tex</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleCopyStudioTex}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border-subtle bg-surface-subtle text-xs font-medium text-content-secondary hover:text-content-primary transition-colors"
+                        >
+                          {studioCopied ? (
+                            <>
+                              <Check size={12} strokeWidth={2} className="text-status-success" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={12} strokeWidth={1.5} />
+                              <span>Copy .tex</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
 
-          <div className="lg:col-span-8 bg-surface-canvas border border-border-subtle rounded-lg divide-y divide-border-subtle">
-            {FAQ_ITEMS.map((item, idx) => {
-              const isOpen = openFaqIndex === idx;
-              return (
-                <div key={item.question}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                    aria-expanded={isOpen}
-                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-surface-subtle/60 transition-colors"
-                  >
-                    <span className="text-sm sm:text-[15px] font-medium text-content-primary">
-                      {item.question}
-                    </span>
-                    <ChevronDown
-                      size={16}
-                      strokeWidth={1.5}
-                      className={`text-content-muted shrink-0 transition-transform duration-200 ${
-                        isOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-                  {isOpen && (
-                    <div className="px-5 pb-4 text-sm text-content-secondary leading-relaxed">
-                      {item.answer}
-                    </div>
+                      <pre className="p-4 rounded-lg bg-surface-subtle border border-border-subtle text-content-primary font-mono text-xs overflow-x-auto leading-relaxed">
+                        {studioTexSnippet}
+                      </pre>
+
+                      <div className="flex items-center justify-between text-xs text-content-muted">
+                        <span>UTF-8 + glyph mapping enabled</span>
+                        <span className="font-mono text-status-success">Pre-sanitized</span>
+                      </div>
+                    </>
                   )}
                 </div>
-              );
-            })}
+              </div>
+
+              {/* Right Pane: Live 1-Page ATS Sheet Preview */}
+              <div className="lg:col-span-6 p-5 sm:p-6 bg-surface-subtle flex flex-col justify-between gap-4">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-mono text-content-primary font-medium">
+                    Alex_Rivera_ATS.pdf
+                  </span>
+                  <span className="font-mono text-status-success tabular-nums">
+                    {estimatedLines} / 54 lines · 1 page OK
+                  </span>
+                </div>
+
+                {/* Live Adaptive Resume Sheet */}
+                <div
+                  key={`${studioTemplate}-${studioMargin}`}
+                  className={`bg-surface-canvas border border-border-subtle rounded-lg shadow-sm animate-stage-enter ${
+                    studioMargin === "compact" ? "p-4 space-y-2" : "p-5 space-y-3"
+                  }`}
+                >
+                  <div
+                    className={`${
+                      activeTemplateSpec.align === "center"
+                        ? "text-center"
+                        : "text-left"
+                    } ${
+                      activeTemplateSpec.align === "rule"
+                        ? "border-b-2 border-content-primary pb-2"
+                        : "border-b border-border-subtle pb-2"
+                    }`}
+                  >
+                    <div className="text-sm font-semibold tracking-tight text-content-primary">
+                      ALEX RIVERA
+                    </div>
+                    <div className="text-xs font-mono text-content-muted mt-0.5 truncate">
+                      San Francisco, CA | alex@rivera.dev | github.com/alexrivera
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="text-xs font-semibold text-content-primary border-b border-border-subtle pb-0.5">
+                      Technical Skills
+                    </div>
+                    <p className="text-xs text-content-secondary">
+                      <span className="font-medium text-content-primary">Core:</span>{" "}
+                      {studioPrioritized.length > 0
+                        ? studioPrioritized.join(", ")
+                        : "TypeScript, React"}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="text-xs font-semibold text-content-primary border-b border-border-subtle pb-0.5 flex justify-between">
+                      <span>Linear Labs</span>
+                      <span className="font-mono font-normal text-content-muted">2022–Present</span>
+                    </div>
+                    <p className="text-xs text-content-secondary leading-relaxed">
+                      • {studioBullet}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Minimal Page Budget Meter */}
+                <div className="space-y-1.5">
+                  <div className="h-1.5 rounded-full bg-border-subtle overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-brand-blue transition-[width] duration-300 ease-out"
+                      style={{ width: `${Math.round((estimatedLines / 54) * 100)}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-content-muted">
+                    <span>Template: {activeTemplateSpec.label}</span>
+                    <span>Single-column ATS safe</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Quiet 2-Column Summary Strip */}
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 text-sm text-content-secondary">
+            <div className="flex items-start gap-2.5">
+              <Check size={15} strokeWidth={1.75} className="text-status-success shrink-0 mt-0.5" />
+              <span>
+                <strong className="font-medium text-content-primary">Visual form editing:</strong>{" "}
+                update Profile, Summary, Skills, Experience, and Projects with instant refresh persistence.
+              </span>
+            </div>
+            <div className="flex items-start gap-2.5">
+              <Check size={15} strokeWidth={1.75} className="text-status-success shrink-0 mt-0.5" />
+              <span>
+                <strong className="font-medium text-content-primary">Direct PDF &amp; .tex export:</strong>{" "}
+                pre-sanitized LaTeX compiles to machine-readable 1-page ATS PDFs without Overleaf.
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. Verification Model: Minimal Interactive Tier Inspector (Same Theme as #how-it-works) */}
+        <section id="verification-model" className="py-16 border-b border-border-subtle">
+          <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
+            <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.025em] text-content-primary">
+              Five transparent verification tiers
+            </h2>
+            <p className="text-base text-content-secondary leading-relaxed">
+              Select any tier to see how SkillTwin distinguishes proven engineering work from unverified list entries.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: Minimal Vertical Tier Selector */}
+            <div className="lg:col-span-5 space-y-2" role="tablist" aria-label="Verification tiers">
+              {VERIFICATION_TIERS.map((item, idx) => {
+                const isActive = idx === activeTierIdx;
+                return (
+                  <button
+                    key={item.tier}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveTierIdx(idx)}
+                    className={`w-full text-left rounded-lg border px-4 py-3.5 transition-[background-color,border-color,transform] duration-300 ease-out ${
+                      isActive
+                        ? "bg-surface-canvas border-border-active-soft shadow-sm lg:translate-x-1"
+                        : "bg-surface-canvas/60 border-border-subtle hover:bg-surface-canvas hover:border-border-strong"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${item.dotColor}`}
+                          aria-hidden="true"
+                        />
+                        <span className="text-sm sm:text-[15px] font-medium text-content-primary truncate">
+                          {item.tier}
+                        </span>
+                      </div>
+                      <span
+                        className={`text-xs font-mono tabular-nums shrink-0 ${
+                          isActive ? item.toneText : "text-content-muted"
+                        }`}
+                      >
+                        {item.weightCode}
+                      </span>
+                    </div>
+
+                    <div
+                      className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+                        isActive ? "grid-rows-[1fr] opacity-100 mt-1.5" : "grid-rows-[0fr] opacity-0"
+                      }`}
+                    >
+                      <div className="overflow-hidden">
+                        <p className="text-xs sm:text-sm text-content-secondary leading-relaxed pl-[18px]">
+                          {item.meaning}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right: Animated Evidence Audit Stage */}
+            <div className="lg:col-span-7 bg-surface-canvas border border-border-subtle rounded-xl p-6 sm:p-7 shadow-sm space-y-5">
+              <div
+                key={`tier-head-${activeTier.tier}`}
+                className="flex items-start justify-between gap-4 flex-wrap pb-4 border-b border-border-subtle animate-stage-enter"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-2 h-2 rounded-full ${activeTier.dotColor}`} aria-hidden="true" />
+                    <span className={`text-xs font-mono font-medium ${activeTier.toneText}`}>
+                      {activeTier.scoreRule}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-medium text-content-primary">
+                    {activeTier.tier} · {activeTier.sampleSkill}
+                  </h3>
+                </div>
+                <span className="px-2.5 py-1 rounded-md bg-surface-subtle border border-border-subtle text-xs font-mono tabular-nums text-content-primary">
+                  Weight {activeTier.weightCode}
+                </span>
+              </div>
+
+              <div key={`tier-body-${activeTier.tier}`} className="space-y-3.5">
+                <div className="p-4 rounded-lg bg-surface-subtle border border-border-subtle space-y-1 animate-stage-enter">
+                  <div className="text-xs font-mono text-content-muted">1 · Resume Claim</div>
+                  <p className="text-sm text-content-primary leading-relaxed">
+                    {activeTier.sampleClaim}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-lg bg-surface-subtle border border-border-subtle space-y-1 animate-stage-enter-delay-1">
+                  <div className="text-xs font-mono text-content-muted">2 · Corroboration Check</div>
+                  <p className="text-sm text-content-secondary leading-relaxed">
+                    {activeTier.sampleCheck}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-lg bg-surface-subtle border border-border-subtle space-y-1 animate-stage-enter-delay-2">
+                  <div className="text-xs font-mono text-content-muted">3 · Grounded Next Action</div>
+                  <p className="text-sm text-content-primary leading-relaxed">
+                    {activeTier.sampleAction}
+                  </p>
+                </div>
+
+                {/* Confidence Scale Bar */}
+                <div className="pt-2 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <span className="text-content-muted">Typical evidence strength</span>
+                    <span className={`tabular-nums font-medium ${activeTier.toneText}`}>
+                      {activeTier.barWidth}
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-border-subtle overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-[width] duration-500 ease-out ${activeTier.barColor}`}
+                      style={{ width: activeTier.barWidth }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. Minimal Numbered FAQ Accordion (Same Theme & Smooth Grid Collapse as #how-it-works) */}
+        <section id="faq" className="py-16 border-b border-border-subtle">
+          <div className="text-center max-w-2xl mx-auto mb-10 space-y-3">
+            <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.025em] text-content-primary">
+              Common questions
+            </h2>
+            <p className="text-base text-content-secondary leading-relaxed">
+              Clear answers on evidence verification, Visual &amp; LaTeX Studio, and account privacy.
+            </p>
+          </div>
+
+          <div className="max-w-3xl mx-auto space-y-5">
+            {/* Minimal Category Filter */}
+            <div className="flex items-center justify-center flex-wrap gap-1.5">
+              {(["All", "Evidence", "Studio", "Privacy"] as const).map((cat) => {
+                const active = faqCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setFaqCategory(cat);
+                      setOpenFaqIndex(0);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-[background-color,border-color,color] duration-200 ${
+                      active
+                        ? "bg-surface-canvas text-content-primary border-border-strong shadow-sm"
+                        : "bg-transparent text-content-secondary border-transparent hover:text-content-primary hover:bg-surface-canvas/70"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Numbered Smooth Accordion */}
+            <div className="space-y-2.5">
+              {filteredFaqs.map((item, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div
+                    key={item.question}
+                    className={`rounded-xl border bg-surface-canvas transition-[border-color,box-shadow] duration-300 ${
+                      isOpen
+                        ? "border-border-active-soft shadow-sm"
+                        : "border-border-subtle hover:border-border-strong"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                      aria-expanded={isOpen}
+                      className="w-full px-5 py-4 text-left flex items-center justify-between gap-4"
+                    >
+                      <div className="flex items-baseline gap-3.5 min-w-0">
+                        <span
+                          className={`text-xs font-mono tabular-nums shrink-0 ${
+                            isOpen ? "text-brand-blue font-medium" : "text-content-muted"
+                          }`}
+                        >
+                          {item.index}
+                        </span>
+                        <span className="text-sm sm:text-[15px] font-medium text-content-primary">
+                          {item.question}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="hidden sm:inline text-xs font-mono text-content-muted">
+                          {item.category}
+                        </span>
+                        <Plus
+                          size={16}
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                          className={`text-content-muted transition-transform duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] ${
+                            isOpen ? "rotate-45 text-brand-blue" : ""
+                          }`}
+                        />
+                      </div>
+                    </button>
+
+                    <div
+                      className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] ${
+                        isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                      }`}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="px-5 pb-4 sm:pl-[50px] text-sm text-content-secondary leading-relaxed">
+                          {item.answer}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
 
         {/* Bottom Call to Action */}
         <section className="pt-16">
-          <div className="bg-surface-canvas border border-border-subtle rounded-lg p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="max-w-2xl space-y-2">
-              <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-content-primary">
+          <div className="relative overflow-hidden rounded-2xl border border-border-strong/60 bg-surface-canvas px-6 py-12 sm:px-12 sm:py-16 text-center shadow-sm">
+            {/* Subtle architectural dot ground (zero colored glow) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-45 dark:opacity-20"
+              style={{
+                backgroundImage:
+                  "radial-gradient(var(--border-strong) 1px, transparent 1px)",
+                backgroundSize: "20px 20px",
+              }}
+            />
+
+            <div className="relative z-10 max-w-2xl mx-auto space-y-4">
+              <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.025em] leading-[1.12] text-content-primary">
                 Audit your resume against a real job description
               </h2>
-              <p className="text-base text-content-secondary leading-relaxed">
+              <p className="text-sm sm:text-base text-content-secondary max-w-xl mx-auto leading-relaxed">
                 Upload a PDF or paste your resume to inspect evidence gaps and compile a tailored ATS PDF inside SkillTwin.
               </p>
-            </div>
-            <div className="flex items-center gap-3 shrink-0 flex-wrap">
-              <Button
-                variant="primary"
-                size="lg"
-                onClick={onEnterApp}
-                icon={<ArrowRight size={16} strokeWidth={1.5} />}
-              >
-                Open SkillTwin Workspace
-              </Button>
+
+              <div className="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={onEnterApp}
+                  className="group w-full sm:w-auto inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-content-primary px-6 text-sm font-medium text-surface-canvas transition-[opacity,box-shadow,transform] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] hover:opacity-90 hover:-translate-y-px hover:shadow-[var(--shadow-btn-primary-hover)] active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/40"
+                >
+                  <span>Open SkillTwin Workspace</span>
+                  <ArrowRight
+                    size={15}
+                    strokeWidth={1.9}
+                    aria-hidden="true"
+                    className="transition-transform duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] group-hover:translate-x-0.5 motion-reduce:transform-none"
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("how-it-works")}
+                  className="w-full sm:w-auto inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full border border-border-subtle bg-surface-canvas px-6 text-sm font-medium text-content-primary transition-[background-color,border-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] hover:bg-surface-muted hover:border-border-strong hover:-translate-y-px hover:shadow-[var(--shadow-btn-hover)] active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/35"
+                >
+                  Review Workflow
+                </button>
+              </div>
             </div>
           </div>
         </section>
       </main>
 
-      {/* Structured Full Footer with Policies */}
+      {/* Minimal Structured Footer with Policies */}
       <footer id="policies" className="border-t border-border-subtle bg-surface-canvas" data-testid="landing-footer">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-5 space-y-3">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
+          <div className="sm:col-span-2 lg:col-span-5 space-y-3.5">
             <SkillTwinLogo size="md" />
             <p className="text-sm text-content-secondary leading-relaxed max-w-sm">
               Evidence-based skill matrices, job and gap analysis, in-browser Virtual &amp; LaTeX Studio, and ATS PDF compilation.
             </p>
-            <div className="pt-1 text-sm text-content-muted">
-              Contact:{" "}
-              <a href="mailto:support@skilltwin.dev" className="text-content-primary hover:underline font-medium">
+            <div className="pt-1">
+              <a
+                href="mailto:support@skilltwin.dev"
+                className="inline-flex items-center px-3 py-1.5 rounded-full border border-border-subtle bg-surface-subtle text-xs font-mono text-content-secondary hover:text-content-primary hover:border-border-strong transition-colors"
+              >
                 support@skilltwin.dev
               </a>
             </div>
           </div>
 
           <div className="lg:col-span-2 space-y-3">
-            <h3 className="text-sm font-medium text-content-primary">Platform</h3>
-            <ul className="space-y-2 text-sm text-content-secondary">
+            <h3 className="text-xs font-mono font-medium text-content-muted">Platform</h3>
+            <ul className="space-y-2.5 text-sm text-content-secondary">
               <li>
                 <button type="button" onClick={() => scrollToSection("how-it-works")} className="hover:text-content-primary transition-colors">
                   How it works
@@ -1276,20 +1779,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
               </li>
               <li>
                 <button type="button" onClick={() => scrollToSection("verification-model")} className="hover:text-content-primary transition-colors">
-                  Verification Model
+                  Verification
                 </button>
               </li>
               <li>
-                <button type="button" onClick={onEnterApp} className="hover:text-content-primary transition-colors">
-                  Sign In
+                <button type="button" onClick={() => scrollToSection("faq")} className="hover:text-content-primary transition-colors">
+                  FAQ
                 </button>
               </li>
             </ul>
           </div>
 
           <div className="lg:col-span-2 space-y-3">
-            <h3 className="text-sm font-medium text-content-primary">Workspace</h3>
-            <ul className="space-y-2 text-sm text-content-secondary">
+            <h3 className="text-xs font-mono font-medium text-content-muted">Workspace</h3>
+            <ul className="space-y-2.5 text-sm text-content-secondary">
               <li>
                 <button type="button" onClick={onEnterApp} className="hover:text-content-primary transition-colors">
                   Skill Matrix
@@ -1314,8 +1817,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
           </div>
 
           <div className="lg:col-span-3 space-y-3">
-            <h3 className="text-sm font-medium text-content-primary">Legal &amp; Policies</h3>
-            <ul className="space-y-2 text-sm text-content-secondary">
+            <h3 className="text-xs font-mono font-medium text-content-muted">Legal &amp; Policies</h3>
+            <ul className="space-y-2.5 text-sm text-content-secondary">
               <li>
                 <button
                   type="button"
@@ -1361,9 +1864,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
         </div>
 
         <div className="border-t border-border-subtle">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-content-muted">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col-reverse sm:flex-row items-center justify-between gap-3 text-xs text-content-muted">
             <span>© 2026 SkillTwin. All rights reserved.</span>
-            <div className="flex items-center gap-4 flex-wrap">
+            <div className="flex items-center justify-center gap-x-4 gap-y-2 flex-wrap">
               <button type="button" onClick={() => openPolicy("privacy")} className="hover:text-content-primary transition-colors">
                 Privacy
               </button>
@@ -1375,6 +1878,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
               </button>
               <button type="button" onClick={() => openPolicy("ai_policy")} className="hover:text-content-primary transition-colors">
                 AI Transparency
+              </button>
+              <span className="hidden sm:inline text-border-strong" aria-hidden="true">|</span>
+              <button
+                type="button"
+                onClick={() => scrollToSection("top")}
+                className="font-mono text-content-secondary hover:text-content-primary transition-colors"
+              >
+                Top ↑
               </button>
             </div>
           </div>

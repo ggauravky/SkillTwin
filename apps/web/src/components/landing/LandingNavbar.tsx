@@ -198,7 +198,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
       <button
         type="button"
         onClick={onEnterApp}
-        className="group inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-content-primary px-4 text-[13px] font-medium text-surface-canvas transition-[background-color,opacity,box-shadow,transform] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] hover:opacity-90 hover:-translate-y-px hover:shadow-[var(--shadow-btn-primary-hover)] active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/40"
+        className="group hidden sm:inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-content-primary px-4 text-[13px] font-medium text-surface-canvas transition-[background-color,opacity,box-shadow,transform] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] hover:opacity-90 hover:-translate-y-px hover:shadow-[var(--shadow-btn-primary-hover)] active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/40"
       >
         <span>Get Started</span>
         <ArrowRight
