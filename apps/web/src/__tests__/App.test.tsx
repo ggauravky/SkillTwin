@@ -50,6 +50,7 @@ import type { SafeUser } from "@skilltwin/contracts";
 describe("SkillTwin Clean Production Shell & UI Views", () => {
   beforeEach(() => {
     window.scrollTo = () => {};
+    window.history.replaceState(null, "", "/");
     window.location.hash = "";
   });
 

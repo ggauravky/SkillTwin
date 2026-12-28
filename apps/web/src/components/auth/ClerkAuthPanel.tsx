@@ -253,8 +253,9 @@ export const ClerkAuthPanel: React.FC<ClerkAuthPanelProps> = ({ mode }) => {
         <div className="flex justify-center">
           {mode === "sign-in" ? (
             <SignIn
-              routing="hash"
-              signUpUrl="/#/signup"
+              routing="path"
+              path="/login"
+              signUpUrl="/signup"
               fallbackRedirectUrl="/#/dashboard"
               appearance={{
                 elements: {
@@ -265,8 +266,9 @@ export const ClerkAuthPanel: React.FC<ClerkAuthPanelProps> = ({ mode }) => {
             />
           ) : (
             <SignUp
-              routing="hash"
-              signInUrl="/#/login"
+              routing="path"
+              path="/signup"
+              signInUrl="/login"
               fallbackRedirectUrl="/#/dashboard"
               appearance={{
                 elements: {

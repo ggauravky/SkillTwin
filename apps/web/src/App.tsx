@@ -215,6 +215,66 @@ const screenToHash = (screen: ActiveScreen): string => {
   }
 };
 
+const parseLocation = (
+  pathname: string,
+  hash: string,
+  activeScreen?: ActiveScreen
+): ActiveScreen => {
+  const hashClean = hash.replace(/^#\/?/, "").split("?")[0].toLowerCase().trim();
+  if (hashClean.startsWith("@") || hashClean.startsWith("p/") || hashClean.startsWith("twin/")) {
+    return "public_twin";
+  }
+
+  const normalizedPath = pathname.toLowerCase().replace(/\/+$/, "") || "/";
+  if (normalizedPath === "/login" || normalizedPath.startsWith("/login/")) {
+    return "login";
+  }
+  if (
+    normalizedPath === "/signup" ||
+    normalizedPath.startsWith("/signup/") ||
+    normalizedPath === "/register"
+  ) {
+    return "signup";
+  }
+
+  if (hashClean) {
+    return parseHash(hash, activeScreen);
+  }
+
+  if (normalizedPath !== "/") {
+    return parseHash(`#/${normalizedPath.replace(/^\/+/, "")}`, activeScreen);
+  }
+
+  return "landing";
+};
+
+function syncBrowserUrlForScreen(screen: ActiveScreen, replace = false): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (screen === "login") {
+      if (!window.location.pathname.toLowerCase().startsWith("/login")) {
+        const search = window.location.search || "";
+        window.history[replace ? "replaceState" : "pushState"](null, "", `/login${search}`);
+      }
+      return;
+    }
+    if (screen === "signup") {
+      if (!window.location.pathname.toLowerCase().startsWith("/signup")) {
+        const search = window.location.search || "";
+        window.history[replace ? "replaceState" : "pushState"](null, "", `/signup${search}`);
+      }
+      return;
+    }
+
+    const targetHash = screenToHash(screen);
+    if (window.location.pathname !== "/" || window.location.hash !== targetHash) {
+      window.history[replace ? "replaceState" : "pushState"](null, "", `/${targetHash}`);
+    }
+  } catch {
+    // Ignore in restricted environments
+  }
+}
+
 export const App: React.FC = () => {
   const { publishableKey, isResolvingKey } = useClerkRuntime();
   const hasClerkKey = Boolean(publishableKey);
@@ -223,7 +283,11 @@ export const App: React.FC = () => {
   const { signOut, openUserProfile } = useClerk();
   const [currentUser, setCurrentUser] = useState<SafeUser | null>(null);
   const [authLoading, setAuthLoading] = useState(hasClerkKey || isResolvingKey);
-  const [currentScreen, setCurrentScreen] = useState<ActiveScreen>("landing");
+  const [currentScreen, setCurrentScreen] = useState<ActiveScreen>(() =>
+    typeof window !== "undefined"
+      ? parseLocation(window.location.pathname, window.location.hash)
+      : "landing"
+  );
   const [publicUsername, setPublicUsername] = useState<string>(() =>
     extractPublicUsername(typeof window !== "undefined" ? window.location.hash : "")
   );
@@ -358,34 +422,26 @@ export const App: React.FC = () => {
 
     if (!currentUser && !isPublicScreen(currentScreen)) {
       setCurrentScreen("login");
-      if (typeof window !== "undefined") {
-        try {
-          window.location.hash = "#/login";
-        } catch {
-          // Ignore
-        }
-      }
+      syncBrowserUrlForScreen("login", true);
     } else if (currentUser && (currentScreen === "login" || currentScreen === "signup")) {
       setCurrentScreen("dashboard");
-      if (typeof window !== "undefined") {
-        try {
-          window.location.hash = "#/dashboard";
-        } catch {
-          // Ignore
-        }
-      }
+      syncBrowserUrlForScreen("dashboard", true);
     }
   }, [currentUser, currentScreen, authLoading]);
 
-  // Hash-based client routing synchronization
+  // Synchronize URL if user opened #/login or #/signup so Clerk path routing matches /login or /signup
   useEffect(() => {
-    const handleHashChange = () => {
+    if (currentScreen === "login" || currentScreen === "signup") {
+      syncBrowserUrlForScreen(currentScreen, true);
+    }
+  }, [currentScreen]);
+
+  // Hash & path client routing synchronization
+  useEffect(() => {
+    const syncFromLocation = () => {
       if (typeof window !== "undefined") {
-        const hash = window.location.hash;
-        setCurrentScreen((prev) => {
-          const route = parseHash(hash, prev);
-          return route;
-        });
+        const { pathname, hash } = window.location;
+        setCurrentScreen((prev) => parseLocation(pathname, hash, prev));
         const userSlug = extractPublicUsername(hash);
         if (userSlug) {
           setPublicUsername(userSlug);
@@ -393,20 +449,17 @@ export const App: React.FC = () => {
       }
     };
 
-    if (typeof window !== "undefined" && window.location.hash) {
-      const initial = parseHash(window.location.hash);
-      const userSlug = extractPublicUsername(window.location.hash);
-      if (userSlug) {
-        setPublicUsername(userSlug);
-      }
-      if (initial !== "landing") {
-        setCurrentScreen(initial);
-      }
-    }
+    syncFromLocation();
 
     if (typeof window !== "undefined") {
-      window.addEventListener("hashchange", handleHashChange);
-      return () => window.removeEventListener("hashchange", handleHashChange);
+      window.addEventListener("hashchange", syncFromLocation);
+      window.addEventListener("popstate", syncFromLocation);
+      window.addEventListener("skilltwin:navigate", syncFromLocation);
+      return () => {
+        window.removeEventListener("hashchange", syncFromLocation);
+        window.removeEventListener("popstate", syncFromLocation);
+        window.removeEventListener("skilltwin:navigate", syncFromLocation);
+      };
     }
   }, []);
 
@@ -435,16 +488,9 @@ export const App: React.FC = () => {
       return;
     }
     setCurrentScreen(resolved);
+    syncBrowserUrlForScreen(resolved, false);
 
     if (typeof window !== "undefined") {
-      const targetHash = screenToHash(resolved);
-      if (window.location.hash !== targetHash) {
-        try {
-          window.location.hash = targetHash;
-        } catch {
-          // Ignore in environments where window.location.hash cannot be set
-        }
-      }
       try {
         if (typeof window.scrollTo === "function") {
           window.scrollTo({ top: 0, behavior: "smooth" });
