@@ -24,6 +24,8 @@ vi.mock("@clerk/react", () => ({
 
 import { Header } from "../components/layout/Header.js";
 import { ProfileView } from "../components/profile/ProfileView.js";
+import { ClerkAuthPanel } from "../components/auth/ClerkAuthPanel.js";
+import { decodeClerkFapiHost, getClerkKeyMode } from "../context/ClerkRuntimeContext.js";
 import type { SafeUser } from "@skilltwin/contracts";
 
 describe("Clerk Authentication & Account Management UI", () => {
@@ -110,5 +112,21 @@ describe("Clerk Authentication & Account Management UI", () => {
 
     fireEvent.click(screen.getByTestId("manage-clerk-account-btn"));
     expect(onOpenClerkAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders detailed diagnostics in ClerkAuthPanel when publishable key is unconfigured", () => {
+    render(<ClerkAuthPanel mode="sign-in" />);
+
+    expect(screen.getByTestId("clerk-config-error")).toBeDefined();
+    expect(screen.getByText(/Clerk publishable key not configured/i)).toBeDefined();
+    expect(screen.getByTestId("retry-clerk-config-btn")).toBeDefined();
+  });
+
+  it("decodes Clerk FAPI host and key mode cleanly", () => {
+    const samplePk = `pk_live_${Buffer.from("clerk.example.com$").toString("base64")}`;
+    expect(getClerkKeyMode(samplePk)).toBe("production");
+    expect(decodeClerkFapiHost(samplePk)).toBe("clerk.example.com");
+    expect(getClerkKeyMode("pk_test_abc")).toBe("development");
+    expect(getClerkKeyMode("")).toBe("missing");
   });
 });

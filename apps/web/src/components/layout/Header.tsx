@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Show, UserButton } from "@clerk/react";
 import { Button } from "../common/Button.js";
+import { useClerkRuntime } from "../../context/ClerkRuntimeContext.js";
 import type { SafeUser } from "@skilltwin/contracts";
 import type { ActiveScreen } from "../../types/navigation.js";
 
@@ -23,8 +24,6 @@ interface HeaderProps {
   onNavigate?: (screen: ActiveScreen) => void;
 }
 
-const HAS_CLERK_KEY = Boolean(((import.meta as any).env?.VITE_CLERK_PUBLISHABLE_KEY || "").trim());
-
 export const Header: React.FC<HeaderProps> = ({
   activeRole,
   hasResume,
@@ -34,6 +33,8 @@ export const Header: React.FC<HeaderProps> = ({
   onLogout,
   onNavigate,
 }) => {
+  const { publishableKey } = useClerkRuntime();
+  const hasClerkKey = Boolean(publishableKey);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const initials = (currentUser?.name || "U")
@@ -91,7 +92,7 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         {/* User Account / Clerk Controls */}
-        {HAS_CLERK_KEY ? (
+        {hasClerkKey ? (
           <>
             <Show when="signed-in">
               <div className="flex items-center gap-2">

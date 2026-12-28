@@ -9,7 +9,27 @@ export const authRouter = Router();
 export const profileRouter = Router();
 
 // ==========================================
-// 1. CURRENT AUTHENTICATED USER (GET /api/v1/auth/me)
+// 1. PUBLIC CLERK CLIENT CONFIG (GET /api/v1/auth/config)
+// Publishable keys are safe public identifiers (never expose CLERK_SECRET_KEY).
+// ==========================================
+authRouter.get("/config", (_req: Request, res: Response) => {
+  const pk = config.CLERK_PUBLISHABLE_KEY.trim();
+  const mode = pk.startsWith("pk_live_")
+    ? "production"
+    : pk.startsWith("pk_test_")
+    ? "development"
+    : "unconfigured";
+
+  res.status(200).json({
+    configured: Boolean(pk),
+    publishableKey: pk || null,
+    mode,
+    apiConfigured: Boolean(config.CLERK_SECRET_KEY.trim()),
+  });
+});
+
+// ==========================================
+// 2. CURRENT AUTHENTICATED USER (GET /api/v1/auth/me)
 // ==========================================
 authRouter.get("/me", requireAuth, (req: Request, res: Response) => {
   res.status(200).json({

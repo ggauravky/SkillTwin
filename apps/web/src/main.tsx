@@ -1,10 +1,9 @@
-import { StrictMode } from "react";
+import React, { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ClerkProvider } from "@clerk/react";
 import { App } from "./App.js";
+import { ClerkRuntimeProvider, useClerkRuntime } from "./context/ClerkRuntimeContext.js";
 import "./styles/globals.css";
-
-const PUBLISHABLE_KEY = ((import.meta as any).env?.VITE_CLERK_PUBLISHABLE_KEY || "").trim();
 
 const clerkAppearance = {
   variables: {
@@ -19,19 +18,29 @@ const clerkAppearance = {
   },
 };
 
+const RootWithClerk: React.FC = () => {
+  const { publishableKey } = useClerkRuntime();
+
+  return (
+    <ClerkProvider
+      publishableKey={publishableKey || undefined}
+      appearance={clerkAppearance}
+      signInFallbackRedirectUrl="/#/dashboard"
+      signUpFallbackRedirectUrl="/#/dashboard"
+      afterSignOutUrl="/#/"
+    >
+      <App />
+    </ClerkProvider>
+  );
+};
+
 const rootElement = document.getElementById("root");
 if (rootElement) {
   createRoot(rootElement).render(
     <StrictMode>
-      <ClerkProvider
-        publishableKey={PUBLISHABLE_KEY || undefined}
-        appearance={clerkAppearance}
-        signInFallbackRedirectUrl="/#/dashboard"
-        signUpFallbackRedirectUrl="/#/dashboard"
-        afterSignOutUrl="/#/"
-      >
-        <App />
-      </ClerkProvider>
+      <ClerkRuntimeProvider>
+        <RootWithClerk />
+      </ClerkRuntimeProvider>
     </StrictMode>,
   );
 }

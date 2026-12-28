@@ -44,6 +44,14 @@ describe("Clerk Authentication, Auto-Link Sync & Profile API", () => {
     clerkMocks.webhookEvent = null;
   });
 
+  it("exposes non-sensitive public Clerk config via GET /api/v1/auth/config", async () => {
+    const configRes = await request(app).get("/api/v1/auth/config");
+    expect(configRes.status).toBe(200);
+    expect(typeof configRes.body.configured).toBe("boolean");
+    expect(typeof configRes.body.apiConfigured).toBe("boolean");
+    expect(JSON.stringify(configRes.body)).not.toContain("sk_");
+  });
+
   it("rejects unauthenticated requests to /api/v1/auth/me and /api/v1/profile with 401", async () => {
     const meRes = await request(app).get("/api/v1/auth/me");
     expect(meRes.status).toBe(401);

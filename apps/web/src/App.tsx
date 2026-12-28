@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useAuth, useUser, useClerk } from "@clerk/react";
 import { Shell } from "./components/layout/Shell.js";
+import { useClerkRuntime } from "./context/ClerkRuntimeContext.js";
 import { LandingPage } from "./components/landing/LandingPage.js";
 import { DashboardView } from "./components/dashboard/DashboardView.js";
 import { ResumeUploadView } from "./components/resume/ResumeUploadView.js";
@@ -214,14 +215,14 @@ const screenToHash = (screen: ActiveScreen): string => {
   }
 };
 
-const HAS_CLERK_KEY = Boolean(((import.meta as any).env?.VITE_CLERK_PUBLISHABLE_KEY || "").trim());
-
 export const App: React.FC = () => {
+  const { publishableKey, isResolvingKey } = useClerkRuntime();
+  const hasClerkKey = Boolean(publishableKey);
   const { isLoaded: clerkLoaded, isSignedIn, getToken } = useAuth();
   const { user: clerkUser } = useUser();
   const { signOut, openUserProfile } = useClerk();
   const [currentUser, setCurrentUser] = useState<SafeUser | null>(null);
-  const [authLoading, setAuthLoading] = useState(HAS_CLERK_KEY);
+  const [authLoading, setAuthLoading] = useState(hasClerkKey || isResolvingKey);
   const [currentScreen, setCurrentScreen] = useState<ActiveScreen>("landing");
   const [publicUsername, setPublicUsername] = useState<string>(() =>
     extractPublicUsername(typeof window !== "undefined" ? window.location.hash : "")
@@ -277,7 +278,12 @@ export const App: React.FC = () => {
 
   // Synchronize Clerk authentication state with SkillTwin backend profile
   useEffect(() => {
-    if (!HAS_CLERK_KEY) {
+    if (isResolvingKey) {
+      setAuthLoading(true);
+      return;
+    }
+
+    if (!hasClerkKey) {
       setAuthLoading(false);
       return;
     }
@@ -335,7 +341,7 @@ export const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [clerkLoaded, isSignedIn, clerkUser?.id]);
+  }, [hasClerkKey, isResolvingKey, clerkLoaded, isSignedIn, clerkUser?.id]);
 
   const isPublicScreen = (screen: ActiveScreen): boolean => {
     return [
