@@ -81,8 +81,8 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
 
     expect(screen.queryByText(/Developer Career Intelligence/i)).toBeNull();
     expect(screen.getByRole("button", { name: /SkillTwin home/i })).toBeDefined();
-    expect(screen.getByText(/Understand your skills/i)).toBeDefined();
-    expect(screen.getByText(/Quantify your actual skills with evidence/i)).toBeDefined();
+    expect(screen.getByText(/See what your resume actually proves before you apply/i)).toBeDefined();
+    expect(screen.getByText(/Upload your resume and a company job description/i)).toBeDefined();
     expect(screen.getAllByRole("button", { name: /How it works/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: /Capabilities/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: /Verification/i }).length).toBeGreaterThan(0);
@@ -95,12 +95,19 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
     expect(screen.getByTestId("footer-cookies-link")).toBeDefined();
     expect(screen.getByTestId("footer-ai-policy-link")).toBeDefined();
 
-    // Interactive hero role switcher & verification tier filter
-    fireEvent.click(screen.getByRole("tab", { name: /Backend API/i }));
-    expect(screen.getByText(/Staff Backend Engineer/i)).toBeDefined();
+    // Dashboard preview shows true action buttons with smooth transition to Job Analysis, Gap Analysis, Recommendations & Studio
+    expect(screen.getByTestId("hero-action-job-analysis")).toBeDefined();
+    expect(screen.getByTestId("hero-action-gap-analysis")).toBeDefined();
+    expect(screen.getByTestId("hero-action-recommendations")).toBeDefined();
+    expect(screen.getByTestId("hero-action-latex-studio")).toBeDefined();
 
-    fireEvent.click(screen.getByRole("tab", { name: /^Gap$/i }));
-    expect(screen.getAllByText(/Automated Testing/i).length).toBeGreaterThan(0);
+    // Clicking Resume tab reveals Dummy Resume Preview & work experience
+    fireEvent.click(screen.getByTestId("showcase-tab-resume"));
+    expect(screen.getByTestId("dummy-resume-preview")).toBeDefined();
+
+    // Clicking Studio tab shows both Virtual Visual Studio & LaTeX Studio
+    fireEvent.click(screen.getByTestId("showcase-tab-studio"));
+    expect(screen.getByTestId("studio-showcase-panel")).toBeDefined();
 
     // FAQ accordion toggle
     const githubFaq = screen.getByRole("button", { name: /write access to my GitHub/i });
@@ -129,7 +136,7 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
 
     fireEvent.click(screen.getByTestId("policy-back-home-btn"));
     await waitFor(() => {
-      expect(screen.getByText(/Understand your skills/i)).toBeDefined();
+      expect(screen.getByText(/See what your resume actually proves before you apply/i)).toBeDefined();
       expect(window.location.pathname).toBe("/");
       expect(window.location.hash).toBe("");
     });
@@ -469,7 +476,7 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
 
     await waitFor(() => {
       expect(window.location.pathname).toBe("/dashboard");
-      expect(screen.queryByText(/Understand your skills/i)).toBeNull();
+      expect(screen.queryByText(/See what your resume actually proves before you apply/i)).toBeNull();
     });
 
     window.localStorage.clear();
