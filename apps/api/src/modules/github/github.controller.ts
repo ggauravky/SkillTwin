@@ -151,6 +151,40 @@ githubRouter.get("/report/latest", (_req: Request, res: Response) => {
 });
 
 /**
+ * GET /api/v1/github/contributions?username=...
+ * Returns real commit activity calendar & recent commits from GitHub REST / GraphQL API.
+ */
+githubRouter.get("/contributions", async (req: Request, res: Response) => {
+  const username = String(req.query.username || "").trim();
+  const tokenHeader = req.headers["x-github-token"];
+  const token = typeof tokenHeader === "string" ? tokenHeader.trim() : undefined;
+
+  if (!username) {
+    res.status(400).json({
+      status: "error",
+      code: "MISSING_USERNAME",
+      message: "A GitHub 'username' query parameter is required.",
+    });
+    return;
+  }
+
+  try {
+    const summary = await githubService.fetchContributionActivity(username, token);
+    res.status(200).json({
+      status: "success",
+      data: summary,
+    });
+  } catch (err: any) {
+    const status = err?.message?.includes("not found") ? 404 : 400;
+    res.status(status).json({
+      status: "error",
+      code: "GITHUB_CONTRIBUTIONS_FAILED",
+      message: err?.message || "Failed to fetch GitHub commit activity.",
+    });
+  }
+});
+
+/**
  * GET /api/v1/github/repositories
  * Phase 11: Lists analyzed repositories.
  */

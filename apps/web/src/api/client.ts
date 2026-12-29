@@ -756,6 +756,68 @@ export async function getLatestGithubReport(): Promise<GithubEvidenceReport | nu
   return body.data as GithubEvidenceReport;
 }
 
+export interface GitHubContributionDay {
+  date: string;
+  count: number;
+  level: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface GitHubRecentCommit {
+  sha: string;
+  repo: string;
+  message: string;
+  date: string;
+  url: string;
+}
+
+export interface GitHubContributionSummary {
+  username: string;
+  avatarUrl: string | null;
+  profileUrl: string;
+  name: string | null;
+  bio: string | null;
+  publicRepos: number;
+  followers: number;
+  totalCommitsShown: number;
+  activeDaysCount: number;
+  currentStreak: number;
+  longestStreak: number;
+  topLanguages: Array<{ name: string; count: number; percentage: number }>;
+  days: GitHubContributionDay[];
+  recentCommits: GitHubRecentCommit[];
+  sourceNote: string;
+}
+
+/**
+ * Fetch visual GitHub contribution calendar & recent commit activity by username
+ */
+export async function getGithubContributions(
+  username: string,
+  token?: string
+): Promise<GitHubContributionSummary> {
+  const clean = username.trim().replace(/^@+/, "");
+  const headers: Record<string, string> = { ...(await getAuthHeaders()) };
+  if (token) {
+    headers["x-github-token"] = token;
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/github/contributions?username=${encodeURIComponent(clean)}`,
+    { headers }
+  );
+  const body = await response.json();
+
+  if (!response.ok || body.status === "error") {
+    throw new ApiError(
+      body.message || "Failed to load GitHub commit history.",
+      body.code,
+      response.status
+    );
+  }
+
+  return body.data as GitHubContributionSummary;
+}
+
 /**
  * PHASE 11: Fetch analyzed repositories list
  */

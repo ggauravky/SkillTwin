@@ -33,6 +33,7 @@ vi.mock("@clerk/react", () => ({
 }));
 
 import { App } from "../App.js";
+import * as apiClient from "../api/client.js";
 import { SignupView } from "../components/auth/SignupView.js";
 import { LoginView } from "../components/auth/LoginView.js";
 import { ProfileView } from "../components/profile/ProfileView.js";
@@ -231,9 +232,75 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
     expect(onOpenClerkAccount).toHaveBeenCalledTimes(1);
   });
 
-  it("renders clean EmptyState on Dashboard when no matrix has been ingested", () => {
+  it("renders rich onboarding workflow and interactive GitHub commit heatmap on Dashboard before resume upload", async () => {
     const onNavigate = vi.fn();
+    const contribSpy = vi.spyOn(apiClient, "getGithubContributions").mockResolvedValueOnce({
+      username: "octodev",
+      avatarUrl: null,
+      profileUrl: "https://github.com/octodev",
+      name: "Octo Dev",
+      bio: "Full Stack Engineer",
+      publicRepos: 14,
+      followers: 25,
+      totalCommitsShown: 12,
+      activeDaysCount: 5,
+      currentStreak: 2,
+      longestStreak: 4,
+      topLanguages: [{ name: "TypeScript", count: 8, percentage: 80 }],
+      days: Array.from({ length: 364 }, (_, i) => ({
+        date: `2026-01-${String((i % 28) + 1).padStart(2, "0")}`,
+        count: i === 360 ? 3 : 0,
+        level: i === 360 ? 3 : 0,
+      })),
+      recentCommits: [
+        {
+          sha: "1a2b3c4",
+          repo: "octodev/skilltwin",
+          message: "feat: wire dashboard commit heatmap",
+          date: "2026-12-28T10:00:00.000Z",
+          url: "https://github.com/octodev/skilltwin/commit/1a2b3c4",
+        },
+      ],
+      sourceNote: "Public commits via GitHub REST API",
+    });
 
+    try {
+      render(
+        <DashboardView
+          currentUser={null}
+          resume={null}
+          matrix={null}
+          job={null}
+          gapReport={null}
+          onNavigate={onNavigate}
+        />
+      );
+
+      expect(screen.getByTestId("dashboard-onboarding")).toBeDefined();
+      expect(screen.getByText(/Your developer profile is ready to build/i)).toBeDefined();
+      expect(screen.getByText(/Complete end-to-end resume workflow/i)).toBeDefined();
+      expect(screen.getByTestId("github-contributions-card")).toBeDefined();
+
+      // Lookup GitHub commits directly on pre-upload dashboard
+      fireEvent.change(screen.getByTestId("dashboard-github-username-input"), {
+        target: { value: "octodev" },
+      });
+      fireEvent.click(screen.getByTestId("dashboard-github-load-btn"));
+
+      await waitFor(() => {
+        expect(contribSpy).toHaveBeenCalledWith("octodev");
+        expect(screen.getByTestId("github-heatmap-grid")).toBeDefined();
+        expect(screen.getByText(/feat: wire dashboard commit heatmap/i)).toBeDefined();
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: /^Upload Resume$/i }));
+      expect(onNavigate).toHaveBeenCalledWith("resume_upload");
+    } finally {
+      contribSpy.mockRestore();
+    }
+  });
+
+  it("renders smooth dashboard loading skeleton while workspace artifacts hydrate after login", () => {
     render(
       <DashboardView
         currentUser={null}
@@ -241,15 +308,13 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
         matrix={null}
         job={null}
         gapReport={null}
-        onNavigate={onNavigate}
+        isLoading={true}
+        onNavigate={vi.fn()}
       />
     );
 
-    expect(screen.getByText(/Your developer profile is ready to build/i)).toBeDefined();
-    expect(screen.getByRole("button", { name: /Upload Resume/i })).toBeDefined();
-
-    fireEvent.click(screen.getByRole("button", { name: /Upload Resume/i }));
-    expect(onNavigate).toHaveBeenCalledWith("resume_upload");
+    expect(screen.getByTestId("dashboard-loading-skeleton")).toBeDefined();
+    expect(screen.getByText(/Loading your developer readiness dashboard/i)).toBeDefined();
   });
 
   it("renders ResumeUploadView with zero sample data prompts", () => {
