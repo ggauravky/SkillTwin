@@ -155,6 +155,8 @@ export const LatexStudioView: React.FC<LatexStudioViewProps> = ({
     savedLatexState?.margin || "normal"
   );
 
+  // Only layer in automated tailoring bullets when the user hasn't already customized
+  // a draft manually, otherwise user edits would get overwritten on mount.
   const initialUseTailored = !editedDraft && Boolean(tailoredResume);
   const [texCode, setTexCode] = useState<string>(() => {
     if (initialTexSource && initialTexSource.trim().length > 0) {

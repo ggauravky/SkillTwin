@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useAuth, useUser, useClerk } from "@clerk/react";
 import { Shell } from "./components/layout/Shell.js";
+import { SkillTwinLogo } from "./components/common/SkillTwinLogo.js";
 import { useClerkRuntime } from "./context/ClerkRuntimeContext.js";
 import { LandingPage } from "./components/landing/LandingPage.js";
 import { DashboardView } from "./components/dashboard/DashboardView.js";
@@ -53,6 +54,7 @@ import {
   getGithubStatus,
   getCurrentUser,
   setAuthTokenGetter,
+  type GitHubContributionSummary,
   ApiError,
 } from "./api/client.js";
 import type { ActiveScreen } from "./types/navigation.js";
@@ -82,6 +84,8 @@ import {
   type SafeUser,
 } from "@skilltwin/contracts";
 
+// Support vanity handle URLs (`/@handle`, `/p/handle`, `/twin/handle`) across both
+// clean History paths and older `#/` hash links shared before the router cleanup.
 const extractPublicUsername = (pathname: string, hash = ""): string => {
   const pathClean = pathname.replace(/^\/+|\/+$/g, "").split("?")[0].trim();
   if (pathClean.startsWith("@")) {
@@ -370,11 +374,21 @@ export const App: React.FC = () => {
   const [githubReport, setGithubReport] = useState<GithubEvidenceReport | null>(() => initialCache?.githubReport ?? null);
   const [analyzedRepositories, setAnalyzedRepositories] = useState<AnalyzedRepository[]>(() => initialCache?.analyzedRepositories ?? []);
   const [githubUsername, setGithubUsername] = useState<string>(() => initialCache?.githubUsername ?? "");
+  const [githubContributions, setGithubContributions] = useState<GitHubContributionSummary | null>(
+    () => initialCache?.githubContributions ?? null
+  );
   const [githubToken, setGithubToken] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  const [workspaceSyncing, setWorkspaceSyncing] = useState(false);
+  const [backgroundSyncing, setBackgroundSyncing] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const loadUserData = async () => {
+  const loadUserData = async (showSkeleton = false) => {
+    if (showSkeleton) {
+      setWorkspaceSyncing(true);
+    } else {
+      setBackgroundSyncing(true);
+    }
     try {
       const latestResume = await getLatestResume();
       if (latestResume) {
@@ -395,6 +409,12 @@ export const App: React.FC = () => {
       }
     } catch {
       // quiet fallback
+    } finally {
+      if (showSkeleton) {
+        setWorkspaceSyncing(false);
+      } else {
+        setBackgroundSyncing(false);
+      }
     }
   };
 
@@ -453,7 +473,13 @@ export const App: React.FC = () => {
         if (cancelled) return;
         if (user) {
           setCurrentUser(user);
-          loadUserData();
+          // Only show the full dashboard skeleton on a fresh sign-in without a cached session;
+          // browser refreshes reuse the cached snapshot and sync artifacts silently via AJAX.
+          const hasCachedSession = Boolean(
+            initialCache?.currentUser &&
+              (!clerkUser?.id || initialCache.currentUser.clerkId === clerkUser.id)
+          );
+          void loadUserData(!hasCachedSession);
         } else if (clerkUser) {
           const email = clerkUser.primaryEmailAddress?.emailAddress || "";
           const name = clerkUser.fullName || clerkUser.firstName || clerkUser.username || email.split("@")[0] || "Developer";
@@ -517,6 +543,7 @@ export const App: React.FC = () => {
       githubReport,
       analyzedRepositories,
       githubUsername,
+      githubContributions,
     });
   }, [
     currentUser,
@@ -537,6 +564,7 @@ export const App: React.FC = () => {
     githubReport,
     analyzedRepositories,
     githubUsername,
+    githubContributions,
   ]);
 
   const isPublicScreen = (screen: ActiveScreen): boolean => {
@@ -693,6 +721,7 @@ export const App: React.FC = () => {
     setGithubReport(null);
     setAnalyzedRepositories([]);
     setGithubUsername("");
+    setGithubContributions(null);
     setGithubToken("");
     setApiError(null);
   };
@@ -1116,13 +1145,51 @@ export const App: React.FC = () => {
     }
   };
 
-  // Standalone auth loading fallback
-  if (authLoading && !isPublicScreen(currentScreen)) {
+  // Smooth workspace transition screen while finalizing post-login session or restoring protected route
+  const isFinalizingSignIn = Boolean(hasClerkKey && clerkLoaded && isSignedIn && !currentUser);
+  if ((authLoading && (!isPublicScreen(currentScreen) || isSignedIn)) || isFinalizingSignIn) {
     return (
-      <div className="min-h-screen bg-surface-subtle flex items-center justify-center p-4">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-brand-blue border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-medium text-content-secondary">Verifying session...</p>
+      <div
+        className="min-h-screen bg-surface-subtle flex items-center justify-center p-4 sm:p-6"
+        data-testid="workspace-auth-loading"
+      >
+        <div className="w-full max-w-lg bg-surface-canvas border border-border-subtle rounded-xl p-6 sm:p-8 shadow-popover space-y-6 animate-stage-enter">
+          <div className="flex items-center justify-between gap-3">
+            <SkillTwinLogo size="md" />
+            <span className="text-xs font-mono text-brand-blue">Opening Dashboard</span>
+          </div>
+
+          <div className="space-y-2">
+            <h1 className="text-xl font-medium text-content-primary tracking-tight">
+              Preparing your SkillTwin workspace
+            </h1>
+            <p className="text-sm text-content-secondary leading-relaxed">
+              Verifying your signed-in session and loading your dashboard, resume status, and GitHub workspace.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="h-1.5 w-full rounded-full skilltwin-loading-bar" />
+            <div className="flex items-center justify-between text-xs font-mono text-content-muted">
+              <span>Authenticating session</span>
+              <span>Redirecting to /dashboard</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-border-subtle">
+            <div className="p-3 rounded-md bg-surface-subtle border border-border-subtle space-y-1.5">
+              <div className="h-2.5 w-14 rounded-sm bg-surface-muted" />
+              <div className="h-4 w-10 rounded-sm bg-surface-muted" />
+            </div>
+            <div className="p-3 rounded-md bg-surface-subtle border border-border-subtle space-y-1.5">
+              <div className="h-2.5 w-16 rounded-sm bg-surface-muted" />
+              <div className="h-4 w-12 rounded-sm bg-surface-muted" />
+            </div>
+            <div className="p-3 rounded-md bg-surface-subtle border border-border-subtle space-y-1.5">
+              <div className="h-2.5 w-12 rounded-sm bg-surface-muted" />
+              <div className="h-4 w-8 rounded-sm bg-surface-muted" />
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -1206,6 +1273,13 @@ export const App: React.FC = () => {
           job={job}
           gapReport={gapReport}
           readinessReport={readinessReport}
+          githubUsername={githubUsername}
+          githubContributions={githubContributions}
+          onSaveGithubUsername={(uname) => setGithubUsername(uname)}
+          onGithubContributionsLoaded={(data) => setGithubContributions(data)}
+          isLoading={workspaceSyncing}
+          isBackgroundSyncing={backgroundSyncing}
+          onRefreshWorkspace={() => void loadUserData(false)}
           onNavigate={handleNavigate}
           onRefreshReadiness={handleEvaluateReadiness}
         />

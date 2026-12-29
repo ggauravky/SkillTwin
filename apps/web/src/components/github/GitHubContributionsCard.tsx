@@ -13,10 +13,16 @@ import {
   type GitHubContributionDay,
   type GitHubContributionSummary,
 } from "../../api/client.js";
+import {
+  loadGithubContribCache,
+  saveGithubContribCache,
+} from "../../lib/workspaceCache.js";
 
 interface GitHubContributionsCardProps {
   initialUsername?: string;
+  initialSummary?: GitHubContributionSummary | null;
   onUsernameSaved?: (username: string) => void;
+  onSummaryLoaded?: (summary: GitHubContributionSummary) => void;
   onOpenEvidence?: () => void;
 }
 
@@ -35,72 +41,123 @@ function getSquareColorClass(level: GitHubContributionDay["level"]): string {
       return "bg-[#216e39] dark:bg-[#39d353]";
     case 0:
     default:
-      return "bg-surface-muted border border-border-subtle/50";
+      return "bg-[#ebedf0] dark:bg-[#21262d]";
   }
 }
 
 export const GitHubContributionsCard: React.FC<GitHubContributionsCardProps> = ({
   initialUsername = "",
+  initialSummary = null,
   onUsernameSaved,
+  onSummaryLoaded,
   onOpenEvidence,
 }) => {
   const [usernameInput, setUsernameInput] = useState(initialUsername);
-  const [summary, setSummary] = useState<GitHubContributionSummary | null>(null);
+  const [summary, setSummary] = useState<GitHubContributionSummary | null>(() => {
+    if (initialSummary) return initialSummary;
+    if (initialUsername) return loadGithubContribCache(initialUsername)?.summary ?? null;
+    return null;
+  });
   const [isLoading, setIsLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [hoveredDay, setHoveredDay] = useState<GitHubContributionDay | null>(null);
 
-  const loadContributions = async (targetUser: string) => {
+  // Uses stale-while-revalidate AJAX so cached heatmaps stay visible while syncing silently
+  const loadContributions = async (targetUser: string, options?: { background?: boolean }) => {
     const clean = targetUser.trim().replace(/^@+/, "");
     if (!clean) return;
 
-    setIsLoading(true);
+    const isBackground = Boolean(options?.background);
+    if (isBackground) {
+      setIsRefreshing(true);
+    } else {
+      setIsLoading(true);
+    }
     setErrorMsg(null);
+
     try {
       const data = await getGithubContributions(clean);
       setSummary(data);
       setHoveredDay(null);
+      saveGithubContribCache(data);
       onUsernameSaved?.(data.username);
+      onSummaryLoaded?.(data);
     } catch (err: any) {
-      setErrorMsg(err?.message || "Unable to load GitHub commits for this username.");
+      // Only show a blocking banner if there's no cached graph to keep on screen
+      if (!isBackground) {
+        setErrorMsg(err?.message || "Unable to load GitHub commits for this username.");
+      }
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
   };
 
   useEffect(() => {
-    if (initialUsername && initialUsername.trim()) {
-      setUsernameInput(initialUsername);
-      void loadContributions(initialUsername);
+    if (!initialUsername || !initialUsername.trim()) return;
+    const clean = initialUsername.trim().replace(/^@+/, "");
+    setUsernameInput(clean);
+
+    const cached = loadGithubContribCache(clean);
+    if (cached?.summary) {
+      setSummary(cached.summary);
+      if (cached.isFresh) return;
+      void loadContributions(clean, { background: true });
+      return;
     }
+
+    if (initialSummary && initialSummary.username.toLowerCase() === clean.toLowerCase()) {
+      setSummary(initialSummary);
+      void loadContributions(clean, { background: true });
+      return;
+    }
+
+    void loadContributions(clean);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialUsername]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    void loadContributions(usernameInput);
+    void loadContributions(usernameInput, { background: Boolean(summary && summary.username.toLowerCase() === usernameInput.trim().replace(/^@+/, "").toLowerCase()) });
   };
 
-  // Group days into 7-day Sunday-Saturday weeks
+  // Group ordered days into calendar Sunday-Saturday weeks (supporting partial start/end weeks cleanly)
   const weeks = useMemo(() => {
     if (!summary?.days?.length) return [];
-    const grouped: GitHubContributionDay[][] = [];
-    for (let i = 0; i < summary.days.length; i += 7) {
-      grouped.push(summary.days.slice(i, i + 7));
+    const grouped: Array<Array<GitHubContributionDay | null>> = [];
+    let currentWeek: Array<GitHubContributionDay | null> = Array(7).fill(null);
+
+    summary.days.forEach((day, index) => {
+      const weekday = new Date(`${day.date}T00:00:00Z`).getUTCDay();
+      if (index > 0 && weekday === 0) {
+        grouped.push(currentWeek);
+        currentWeek = Array(7).fill(null);
+      }
+      currentWeek[weekday] = day;
+    });
+
+    if (currentWeek.some(Boolean)) {
+      grouped.push(currentWeek);
     }
     return grouped;
   }, [summary?.days]);
 
-  // Month headers aligned to week column transitions
+  // Month headers aligned cleanly without overlapping labels on narrow leading weeks
   const monthLabels = useMemo(() => {
     const labels: Array<{ weekIndex: number; label: string }> = [];
     let lastMonth = -1;
+    let lastPlacedWeek = -4;
+
     weeks.forEach((week, idx) => {
-      const firstDay = week[0];
-      if (!firstDay) return;
-      const month = new Date(`${firstDay.date}T00:00:00Z`).getUTCMonth();
+      const sampleDay = week.find((d) => d !== null);
+      if (!sampleDay) return;
+      const month = new Date(`${sampleDay.date}T00:00:00Z`).getUTCMonth();
       if (month !== lastMonth) {
-        labels.push({ weekIndex: idx, label: MONTH_NAMES[month] });
+        if (idx - lastPlacedWeek >= 3) {
+          labels.push({ weekIndex: idx, label: MONTH_NAMES[month] });
+          lastPlacedWeek = idx;
+        }
         lastMonth = month;
       }
     });
@@ -113,16 +170,16 @@ export const GitHubContributionsCard: React.FC<GitHubContributionsCardProps> = (
       data-testid="github-contributions-card"
     >
       {/* Header + Username Lookup Form */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border-subtle">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2 text-content-primary">
             <GitBranch size={16} strokeWidth={1.5} className="text-brand-blue shrink-0" />
             <h2 className="text-base sm:text-lg font-medium tracking-tight">
-              GitHub Commit Activity
+              GitHub activity
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-content-secondary">
-            Enter your GitHub username to inspect live commit contributions, active streak, languages, and recent push history.
+            Live 1-year contribution calendar, active streak, and recent commits from your GitHub profile.
           </p>
         </div>
 
@@ -138,13 +195,13 @@ export const GitHubContributionsCard: React.FC<GitHubContributionsCardProps> = (
               value={usernameInput}
               onChange={(e) => setUsernameInput(e.target.value)}
               placeholder="GitHub username (e.g. torvalds)"
-              className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm bg-surface-subtle border border-border-subtle rounded-md text-content-primary"
+              className="w-full !pl-8 pr-3 py-1.5 text-xs sm:text-sm bg-surface-subtle border border-border-subtle rounded-md text-content-primary focus:outline-none focus:ring-1 focus:ring-brand-blue"
               data-testid="dashboard-github-username-input"
             />
           </div>
           <button
             type="submit"
-            disabled={isLoading || !usernameInput.trim()}
+            disabled={isLoading || isRefreshing || !usernameInput.trim()}
             data-testid="dashboard-github-load-btn"
             className="px-3.5 py-2 rounded-md bg-brand-blue hover:bg-brand-dark text-white text-xs font-medium transition-colors inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
           >
@@ -153,10 +210,29 @@ export const GitHubContributionsCard: React.FC<GitHubContributionsCardProps> = (
                 <RefreshCw size={13} strokeWidth={1.5} className="animate-spin" />
                 <span>Loading...</span>
               </>
+            ) : isRefreshing ? (
+              <>
+                <RefreshCw size={13} strokeWidth={1.5} className="animate-spin" />
+                <span>Syncing</span>
+              </>
             ) : (
               <span>Show Commits</span>
             )}
           </button>
+
+          {summary && (
+            <button
+              type="button"
+              onClick={() => void loadContributions(summary.username, { background: true })}
+              disabled={isLoading || isRefreshing}
+              title="Refresh GitHub activity via AJAX"
+              aria-label="Refresh GitHub activity"
+              data-testid="dashboard-github-refresh-btn"
+              className="p-2 rounded-md border border-border-subtle bg-surface-subtle hover:bg-surface-muted text-content-secondary hover:text-content-primary transition-colors shrink-0 disabled:opacity-50"
+            >
+              <RefreshCw size={14} strokeWidth={1.5} className={isRefreshing ? "animate-spin" : ""} />
+            </button>
+          )}
         </form>
       </div>
 
@@ -172,7 +248,7 @@ export const GitHubContributionsCard: React.FC<GitHubContributionsCardProps> = (
 
       {summary ? (
         <div className="space-y-5">
-          {/* Profile Identity + Key Counts */}
+          {/* Profile Identity + Quick Actions */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-lg bg-surface-subtle border border-border-subtle">
             <div className="flex items-center gap-3 min-w-0">
               {summary.avatarUrl ? (
@@ -192,6 +268,11 @@ export const GitHubContributionsCard: React.FC<GitHubContributionsCardProps> = (
                     {summary.name || summary.username}
                   </span>
                   <span className="text-xs font-mono text-content-muted">@{summary.username}</span>
+                  {summary.publicRepos > 0 && (
+                    <span className="text-xs font-mono text-content-muted tabular-nums">
+                      · {summary.publicRepos} repos
+                    </span>
+                  )}
                 </div>
                 {summary.bio && (
                   <p className="text-xs text-content-secondary truncate mt-0.5">{summary.bio}</p>
@@ -204,9 +285,9 @@ export const GitHubContributionsCard: React.FC<GitHubContributionsCardProps> = (
                 href={summary.profileUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-content-secondary hover:text-content-primary transition-colors"
+                className="inline-flex items-center gap-1 text-content-secondary hover:text-content-primary transition-colors font-mono"
               >
-                <span>GitHub Profile</span>
+                <span>GitHub</span>
                 <ExternalLink size={12} strokeWidth={1.5} />
               </a>
               {onOpenEvidence && (
@@ -222,18 +303,18 @@ export const GitHubContributionsCard: React.FC<GitHubContributionsCardProps> = (
             </div>
           </div>
 
-          {/* 4 Compact Activity Figures */}
+          {/* 4 Activity Figures with Live & Longest Streaks */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3 rounded-md bg-surface-subtle border border-border-subtle">
-              <div className="text-xs text-content-secondary">Commits Tracked</div>
+              <div className="text-xs text-content-secondary">Contributions (1y)</div>
               <div className="text-xl font-medium tabular-nums text-content-primary mt-0.5">
-                {summary.totalCommitsShown}
+                {summary.totalCommitsShown.toLocaleString()}
               </div>
             </div>
             <div className="p-3 rounded-md bg-surface-subtle border border-border-subtle">
-              <div className="text-xs text-content-secondary">Active Days</div>
+              <div className="text-xs text-content-secondary">Current Streak</div>
               <div className="text-xl font-medium tabular-nums text-content-primary mt-0.5">
-                {summary.activeDaysCount}
+                {summary.currentStreak}d
               </div>
             </div>
             <div className="p-3 rounded-md bg-surface-subtle border border-border-subtle">
@@ -243,28 +324,17 @@ export const GitHubContributionsCard: React.FC<GitHubContributionsCardProps> = (
               </div>
             </div>
             <div className="p-3 rounded-md bg-surface-subtle border border-border-subtle">
-              <div className="text-xs text-content-secondary">Public Repos</div>
+              <div className="text-xs text-content-secondary">Active Days</div>
               <div className="text-xl font-medium tabular-nums text-content-primary mt-0.5">
-                {summary.publicRepos}
+                {summary.activeDaysCount}
               </div>
             </div>
           </div>
 
-          {/* GitHub-Style 52-Week Contribution Heatmap */}
+          {/* GitHub-Style Full-Year Contribution Heatmap */}
           <div className="p-4 rounded-lg bg-surface-subtle border border-border-subtle space-y-3">
-            <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
-              <span className="font-medium text-content-primary">
-                Contribution Calendar (Past 52 Weeks)
-              </span>
-              <span className="font-mono text-content-secondary tabular-nums">
-                {hoveredDay
-                  ? `${hoveredDay.count} ${hoveredDay.count === 1 ? "commit" : "commits"} on ${hoveredDay.date}`
-                  : summary.sourceNote}
-              </span>
-            </div>
-
             <div className="overflow-x-auto pb-1">
-              <div className="inline-flex flex-col gap-1 min-w-[680px]">
+              <div className="inline-flex flex-col gap-1.5 min-w-[700px]">
                 {/* Month Labels Row */}
                 <div className="flex pl-8 text-[11px] font-mono text-content-muted h-4 relative">
                   {monthLabels.map((m) => (
@@ -278,9 +348,9 @@ export const GitHubContributionsCard: React.FC<GitHubContributionsCardProps> = (
                   ))}
                 </div>
 
-                {/* Day Labels + 52 Week Columns */}
+                {/* Day Labels + Calendar Columns */}
                 <div className="flex gap-1.5 items-start">
-                  <div className="flex flex-col gap-[3px] text-[10px] font-mono text-content-muted pr-1 pt-0.5">
+                  <div className="flex flex-col gap-[3px] text-[10px] font-mono text-content-muted pr-1">
                     {DAY_LABELS.map((lbl, idx) => (
                       <span key={idx} className="h-[11px] leading-[11px]">
                         {lbl}
@@ -291,19 +361,23 @@ export const GitHubContributionsCard: React.FC<GitHubContributionsCardProps> = (
                   <div className="flex gap-[3px]" data-testid="github-heatmap-grid">
                     {weeks.map((week, wIdx) => (
                       <div key={wIdx} className="flex flex-col gap-[3px]">
-                        {week.map((day) => (
-                          <button
-                            key={day.date}
-                            type="button"
-                            onMouseEnter={() => setHoveredDay(day)}
-                            onFocus={() => setHoveredDay(day)}
-                            aria-label={`${day.count} commits on ${day.date}`}
-                            title={`${day.count} ${day.count === 1 ? "commit" : "commits"} on ${day.date}`}
-                            className={`w-[11px] h-[11px] rounded-[2px] transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-1 focus-visible:ring-brand-blue ${getSquareColorClass(
-                              day.level
-                            )}`}
-                          />
-                        ))}
+                        {week.map((day, dIdx) =>
+                          day ? (
+                            <button
+                              key={day.date}
+                              type="button"
+                              onMouseEnter={() => setHoveredDay(day)}
+                              onFocus={() => setHoveredDay(day)}
+                              aria-label={`${day.count} contributions on ${day.date}`}
+                              title={`${day.count} ${day.count === 1 ? "contribution" : "contributions"} on ${day.date}`}
+                              className={`w-[11px] h-[11px] rounded-[3px] transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-1 focus-visible:ring-brand-blue ${getSquareColorClass(
+                                day.level
+                              )}`}
+                            />
+                          ) : (
+                            <span key={`empty-${wIdx}-${dIdx}`} className="w-[11px] h-[11px]" />
+                          )
+                        )}
                       </div>
                     ))}
                   </div>
@@ -311,25 +385,36 @@ export const GitHubContributionsCard: React.FC<GitHubContributionsCardProps> = (
               </div>
             </div>
 
-            {/* Bottom Legend */}
-            <div className="flex items-center justify-between gap-3 flex-wrap pt-1 text-[11px] text-content-muted">
-              <div className="flex items-center gap-3 flex-wrap">
-                {summary.topLanguages.map((lang) => (
-                  <span key={lang.name} className="font-mono">
-                    {lang.name} {lang.percentage}%
-                  </span>
-                ))}
-              </div>
-              <div className="flex items-center gap-1">
+            {/* Bottom Totals & Color Ramp Legend */}
+            <div className="flex items-center justify-between gap-3 flex-wrap pt-1 text-xs">
+              <span className="font-mono text-content-secondary tabular-nums">
+                {hoveredDay
+                  ? `${hoveredDay.count} ${hoveredDay.count === 1 ? "contribution" : "contributions"} on ${hoveredDay.date}`
+                  : `${summary.totalCommitsShown.toLocaleString()} contributions in the last year`}
+              </span>
+              <div className="flex items-center gap-1.5 text-[11px] font-mono text-content-muted">
                 <span>Less</span>
-                <span className={`w-[10px] h-[10px] rounded-[2px] ${getSquareColorClass(0)}`} />
-                <span className={`w-[10px] h-[10px] rounded-[2px] ${getSquareColorClass(1)}`} />
-                <span className={`w-[10px] h-[10px] rounded-[2px] ${getSquareColorClass(2)}`} />
-                <span className={`w-[10px] h-[10px] rounded-[2px] ${getSquareColorClass(3)}`} />
-                <span className={`w-[10px] h-[10px] rounded-[2px] ${getSquareColorClass(4)}`} />
+                <span className={`w-[11px] h-[11px] rounded-[3px] ${getSquareColorClass(0)}`} />
+                <span className={`w-[11px] h-[11px] rounded-[3px] ${getSquareColorClass(1)}`} />
+                <span className={`w-[11px] h-[11px] rounded-[3px] ${getSquareColorClass(2)}`} />
+                <span className={`w-[11px] h-[11px] rounded-[3px] ${getSquareColorClass(3)}`} />
+                <span className={`w-[11px] h-[11px] rounded-[3px] ${getSquareColorClass(4)}`} />
                 <span>More</span>
               </div>
             </div>
+
+            {summary.topLanguages.length > 0 && (
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-border-subtle text-[11px] font-mono text-content-muted">
+                <div className="flex items-center gap-3 flex-wrap">
+                  {summary.topLanguages.map((lang) => (
+                    <span key={lang.name}>
+                      {lang.name} {lang.percentage}%
+                    </span>
+                  ))}
+                </div>
+                <span className="truncate">{summary.sourceNote}</span>
+              </div>
+            )}
           </div>
 
           {/* Recent Commits List */}

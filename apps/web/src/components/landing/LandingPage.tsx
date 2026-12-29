@@ -29,6 +29,8 @@ interface LandingPageProps {
   onNavigate?: (screen: string) => void;
 }
 
+// Interactive 6-stage product tour tabs shown directly below the hero headline;
+// each tab previews the real SkillTwin workspace flow without fake placeholder metrics.
 type ShowcaseScreenId =
   | "dashboard"
   | "resume"

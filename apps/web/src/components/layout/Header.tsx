@@ -34,6 +34,8 @@ export const Header: React.FC<HeaderProps> = ({
   onLogout,
   onNavigate,
 }) => {
+  // When Clerk isn't configured (e.g. local/CI tests without keys), Header falls back to
+  // an internal initials dropdown instead of Clerk's `<UserButton />`.
   const { publishableKey } = useClerkRuntime();
   const hasClerkKey = Boolean(publishableKey);
   const [dropdownOpen, setDropdownOpen] = useState(false);

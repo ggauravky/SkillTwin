@@ -25,6 +25,8 @@ export const PipelineProgressBanner: React.FC<PipelineProgressBannerProps> = ({
 }) => {
   const [progress, setProgress] = useState(6);
 
+  // Advance smoothly along a tapering curve and pause at 94% until the API finishes
+  // so long extractions feel responsive without pretending to be 100% done early.
   useEffect(() => {
     if (!active) {
       setProgress(6);

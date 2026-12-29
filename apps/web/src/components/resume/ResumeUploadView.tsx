@@ -53,6 +53,7 @@ export const ResumeUploadView: React.FC<ResumeUploadViewProps> = ({
   const [uploadedPdfMeta, setUploadedPdfMeta] = useState<{ name: string; sizeBytes: number } | null>(null);
   const [liveProgress, setLiveProgress] = useState(0);
 
+  // Free temporary object URLs created for in-browser PDF previews so repeated file picks don't leak memory.
   useEffect(() => {
     return () => {
       if (

@@ -37,6 +37,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isMobileOpen = false,
   onMobileClose,
 }) => {
+  // Group route aliases together (e.g. `jd_upload` and `jd_analysis`) so sidebar
+  // items stay highlighted seamlessly as the user steps through a sub-workflow.
   const isScreenActive = (
     target: "dashboard" | "resume" | "skills" | "job_analysis" | "gap_analysis" | "recommendations" | "tailored_resume" | "interview_simulator" | "project_recommendations" | "evidence" | "latex_studio" | "profile" | "settings"
   ) => {

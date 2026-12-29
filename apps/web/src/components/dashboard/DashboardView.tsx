@@ -23,7 +23,8 @@ import { Card } from "../common/Card.js";
 import { Badge } from "../common/Badge.js";
 import { Button } from "../common/Button.js";
 import { ProgressBar } from "../common/ProgressBar.js";
-import { EmptyState } from "../common/EmptyState.js";
+import { GitHubContributionsCard } from "../github/GitHubContributionsCard.js";
+import type { GitHubContributionSummary } from "../../api/client.js";
 import {
   computeCareerReadiness,
   type ResumeExtraction,
@@ -45,6 +46,13 @@ interface DashboardViewProps {
   job?: JobExtraction | null;
   gapReport: GapAnalysisReport | null;
   readinessReport?: CareerReadinessReport | null;
+  githubUsername?: string;
+  githubContributions?: GitHubContributionSummary | null;
+  onSaveGithubUsername?: (username: string) => void;
+  onGithubContributionsLoaded?: (summary: GitHubContributionSummary) => void;
+  isLoading?: boolean;
+  isBackgroundSyncing?: boolean;
+  onRefreshWorkspace?: () => void;
   onNavigate: (screen: ActiveScreen) => void;
   onRefreshReadiness?: () => void;
 }
@@ -56,18 +64,252 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   job,
   gapReport,
   readinessReport: externalReport,
+  githubUsername = "",
+  githubContributions = null,
+  onSaveGithubUsername,
+  onGithubContributionsLoaded,
+  isLoading = false,
+  isBackgroundSyncing = false,
+  onRefreshWorkspace,
   onNavigate,
   onRefreshReadiness,
 }) => {
-  if (!matrix) {
+  if (isLoading && !matrix) {
     return (
-      <EmptyState
-        icon={<Upload size={24} strokeWidth={1.5} />}
-        title="Your developer profile is ready to build"
-        description="Upload your resume to generate your evidence-based skill matrix, gap analyses, and target job readiness."
-        actionText="Upload Resume"
-        onAction={() => onNavigate("resume_upload")}
-      />
+      <div className="flex flex-col gap-6 w-full min-w-0 animate-stage-enter" data-testid="dashboard-loading-skeleton">
+        <div className="bg-surface-canvas border border-border-subtle rounded-lg p-6 shadow-subtle space-y-4">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="space-y-1">
+              <div className="text-xs font-mono text-brand-blue">Syncing workspace</div>
+              <h2 className="text-lg font-medium text-content-primary">
+                Loading your developer readiness dashboard...
+              </h2>
+            </div>
+            <span className="text-xs font-mono text-content-muted">Fetching saved artifacts</span>
+          </div>
+          <div className="h-1 w-full rounded-full skilltwin-loading-bar" />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((slot) => (
+            <div
+              key={slot}
+              className="bg-surface-canvas border border-border-subtle rounded-lg p-5 space-y-3"
+            >
+              <div className="h-3 w-24 rounded-sm bg-surface-muted" />
+              <div className="h-7 w-16 rounded-sm bg-surface-muted" />
+              <div className="h-2.5 w-32 rounded-sm bg-surface-subtle" />
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <div className="xl:col-span-8 bg-surface-canvas border border-border-subtle rounded-lg p-6 space-y-4">
+            <div className="h-4 w-48 rounded-sm bg-surface-muted" />
+            <div className="h-20 w-full rounded-md bg-surface-subtle" />
+            <div className="grid grid-cols-3 gap-3">
+              <div className="h-10 rounded-md bg-surface-subtle" />
+              <div className="h-10 rounded-md bg-surface-subtle" />
+              <div className="h-10 rounded-md bg-surface-subtle" />
+            </div>
+          </div>
+          <div className="xl:col-span-4 bg-surface-canvas border border-border-subtle rounded-lg p-6 space-y-3">
+            <div className="h-4 w-40 rounded-sm bg-surface-muted" />
+            <div className="h-24 w-full rounded-md bg-surface-subtle" />
+            <div className="h-9 w-full rounded-md bg-surface-muted" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!matrix) {
+    const onboardingSteps: Array<{
+      step: string;
+      title: string;
+      detail: string;
+      done: boolean;
+      screen: ActiveScreen;
+      cta: string;
+    }> = [
+      {
+        step: "01",
+        title: "Upload Resume",
+        detail: "Extract work history, projects, education, and claimed technologies from PDF or text.",
+        done: Boolean(resume),
+        screen: "resume_upload",
+        cta: resume ? "View Resume" : "Upload PDF / Text",
+      },
+      {
+        step: "02",
+        title: "Job Analysis",
+        detail: "Add a company job description to separate mandatory requirements from nice-to-have skills.",
+        done: Boolean(job),
+        screen: "jd_upload",
+        cta: job ? "Inspect JD" : "Add Target JD",
+      },
+      {
+        step: "03",
+        title: "Gap & Recommendations",
+        detail: "Compare your skill matrix against target criteria and inspect truthful bullet revisions.",
+        done: Boolean(gapReport),
+        screen: "gap_analysis",
+        cta: "Open Gap Analysis",
+      },
+      {
+        step: "04",
+        title: "Virtual & LaTeX Studio",
+        detail: "Edit resume sections visually in-browser or fine-tune LaTeX and export a 1-page ATS PDF.",
+        done: false,
+        screen: "latex_studio",
+        cta: "Open Studio",
+      },
+    ];
+
+    return (
+      <div className="flex flex-col gap-6 w-full min-w-0 pb-10 animate-stage-enter" data-testid="dashboard-onboarding">
+        {/* 1. Welcome Hero Header matching LandingPage UI */}
+        <section className="bg-surface-canvas border border-border-subtle rounded-lg p-6 sm:p-8 shadow-subtle space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div className="max-w-3xl space-y-2.5">
+              <span className="text-xs font-mono text-brand-blue">
+                SkillTwin Workspace · {currentUser?.name || "Developer Profile"}
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-medium tracking-[-0.025em] text-content-primary">
+                Your developer profile is ready to build
+              </h1>
+              <p className="text-sm sm:text-base text-content-secondary leading-relaxed">
+                Upload your resume to generate your evidence-based skill matrix, gap analyses, and target job readiness.
+                Benchmark your skills against real company requirements and configure 1-page ATS PDFs directly inside SkillTwin.
+              </p>
+            </div>
+
+            {onRefreshWorkspace && (
+              <button
+                type="button"
+                onClick={onRefreshWorkspace}
+                disabled={isBackgroundSyncing}
+                data-testid="dashboard-ajax-sync-btn"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border-subtle bg-surface-subtle hover:bg-surface-muted text-xs font-mono text-content-secondary hover:text-content-primary transition-colors shrink-0 disabled:opacity-60 self-start"
+              >
+                <RotateCcw size={13} strokeWidth={1.5} className={isBackgroundSyncing ? "animate-spin" : ""} />
+                <span>{isBackgroundSyncing ? "Syncing..." : "Sync Data"}</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 flex-wrap pt-1">
+            <Button
+              variant="primary"
+              size="md"
+              icon={<Upload size={15} strokeWidth={1.5} />}
+              onClick={() => onNavigate("resume_upload")}
+            >
+              Upload Resume
+            </Button>
+            <Button
+              variant="outline"
+              size="md"
+              icon={<Briefcase size={15} strokeWidth={1.5} />}
+              onClick={() => onNavigate("jd_upload")}
+            >
+              Add Target JD
+            </Button>
+            <Button
+              variant="outline"
+              size="md"
+              icon={<Layers size={15} strokeWidth={1.5} />}
+              onClick={() => onNavigate("latex_studio")}
+            >
+              Open Visual &amp; LaTeX Studio
+            </Button>
+          </div>
+        </section>
+
+        {/* 2. End-to-End 4-Step Setup Timeline */}
+        <section className="bg-surface-canvas border border-border-subtle rounded-lg overflow-hidden shadow-subtle">
+          <div className="px-5 py-3.5 border-b border-border-subtle bg-surface-subtle flex items-center justify-between gap-2 flex-wrap">
+            <h2 className="text-sm font-medium text-content-primary">
+              Complete end-to-end resume workflow
+            </h2>
+            <span className="text-xs font-mono text-content-muted">
+              Step-by-step readiness checklist
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border-subtle">
+            {onboardingSteps.map((item) => (
+              <div key={item.step} className="p-5 flex flex-col justify-between gap-4">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-mono text-brand-blue tabular-nums">{item.step}</span>
+                    <span
+                      className={`text-xs font-mono ${
+                        item.done ? "text-status-success" : "text-content-muted"
+                      }`}
+                    >
+                      {item.done ? "Completed" : "Next"}
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-medium text-content-primary">{item.title}</h3>
+                  <p className="text-xs text-content-secondary leading-relaxed">{item.detail}</p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate(item.screen)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-blue hover:underline text-left"
+                >
+                  <span>{item.cta}</span>
+                  <ArrowRight size={12} strokeWidth={1.5} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 3. Live GitHub Contribution Heatmap & Commits Lookup */}
+        <GitHubContributionsCard
+          initialUsername={githubUsername}
+          initialSummary={githubContributions}
+          onUsernameSaved={onSaveGithubUsername}
+          onSummaryLoaded={onGithubContributionsLoaded}
+          onOpenEvidence={() => onNavigate("evidence")}
+        />
+
+        {/* 4. What SkillTwin Unlocks Once Uploaded (Matches LandingPage Copy) */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-surface-canvas border border-border-subtle rounded-lg p-5 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-content-primary">
+              <ShieldCheck size={16} strokeWidth={1.5} className="text-brand-blue shrink-0" />
+              <span>Claimed vs. Verified Evidence</span>
+            </div>
+            <p className="text-xs text-content-secondary leading-relaxed">
+              Separates skills backed by work experience, projects, and GitHub repositories from bare skills-section keywords.
+            </p>
+          </div>
+
+          <div className="bg-surface-canvas border border-border-subtle rounded-lg p-5 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-content-primary">
+              <BarChart2 size={16} strokeWidth={1.5} className="text-brand-blue shrink-0" />
+              <span>5-Tier Gap Classification</span>
+            </div>
+            <p className="text-xs text-content-secondary leading-relaxed">
+              Scores Strong Match, Partial Match, Weak Evidence, Critical Gap, and Optional requirements with clear readiness weighting.
+            </p>
+          </div>
+
+          <div className="bg-surface-canvas border border-border-subtle rounded-lg p-5 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-content-primary">
+              <FileText size={16} strokeWidth={1.5} className="text-brand-blue shrink-0" />
+              <span>Virtual Visual &amp; LaTeX Studio</span>
+            </div>
+            <p className="text-xs text-content-secondary leading-relaxed">
+              Edit resume bullets visually or switch to raw TeX, run free Gemini JD-tailoring, and compile 1-page ATS PDFs cleanly.
+            </p>
+          </div>
+        </section>
+      </div>
     );
   }
 
@@ -149,7 +391,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-6 w-full min-w-0" data-testid="career-readiness-dashboard">
+    <div className="flex flex-col gap-6 w-full min-w-0 animate-stage-enter" data-testid="career-readiness-dashboard">
       {/* 1. Header Context & Quick Actions Bar */}
       <div className="bg-surface-canvas border border-border-subtle rounded-lg p-5 shadow-subtle flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 min-w-0">
         <div className="flex flex-col gap-1 max-w-2xl min-w-0">
@@ -299,7 +541,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             {report.scoreBreakdown.criticalGapPenalty > 0 && (
-              <div className="mt-3 flex justify-between items-center text-xs text-status-error font-medium px-3 py-2 bg-red-50 border border-red-200 rounded-md">
+              <div className="mt-3 flex justify-between items-center text-xs text-status-error font-medium px-3 py-2 bg-red-500/10 border border-red-500/25 rounded-md">
                 <span>Critical Gap Penalty Applied</span>
                 <span className="font-mono tabular-nums">
                   -{report.scoreBreakdown.criticalGapPenalty} pts
@@ -555,7 +797,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {area.skills.map((skill) => (
                         <span
                           key={skill}
-                          className="text-xs bg-surface-canvas border border-red-200 text-status-error px-2 py-0.5 rounded-sm font-medium"
+                          className="text-xs bg-surface-canvas border border-red-500/30 text-status-error px-2 py-0.5 rounded-sm font-medium"
                         >
                           {skill}
                         </span>
@@ -566,6 +808,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </Card>
           </div>
+
+          {/* Live GitHub Commit Activity & Heatmap */}
+          <GitHubContributionsCard
+            initialUsername={githubUsername}
+            initialSummary={githubContributions}
+            onUsernameSaved={onSaveGithubUsername}
+            onSummaryLoaded={onGithubContributionsLoaded}
+            onOpenEvidence={() => onNavigate("evidence")}
+          />
         </div>
 
         {/* Right 1/3: Next Best Actions Rail */}
@@ -595,7 +846,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               >
                 <div className="flex justify-between items-start gap-2">
                   <div className="flex items-start gap-2.5">
-                    <span className="w-6 h-6 rounded-sm bg-brand-light text-brand-dark border border-blue-200 flex items-center justify-center text-xs font-mono font-semibold shrink-0 tabular-nums">
+                    <span className="w-6 h-6 rounded-sm bg-brand-light text-brand-dark border border-border-active-soft flex items-center justify-center text-xs font-mono font-semibold shrink-0 tabular-nums">
                       {action.rank}
                     </span>
                     <h3 className="font-semibold text-sm text-content-primary leading-snug">

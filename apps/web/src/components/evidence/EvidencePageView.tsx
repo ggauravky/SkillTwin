@@ -95,30 +95,30 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
   }, [repositories, selectedRepo]);
 
   return (
-    <div className="space-y-6 pb-12 animate-fade-in" data-testid="evidence-page">
+    <div className="space-y-6 pb-12 animate-stage-enter" data-testid="evidence-page">
       {/* 1. Header Banner */}
-      <div className="bg-white border border-border-subtle rounded-xl p-6 shadow-sm">
+      <div className="bg-surface-canvas border border-border-subtle rounded-lg p-6 shadow-subtle">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2.5 mb-1.5">
-              <div className="p-2 bg-blue-50 text-brand-blue rounded-lg border border-blue-100">
-                <ShieldCheck size={24} />
+            <div className="flex items-center gap-3 mb-1.5">
+              <div className="p-2 bg-brand-light text-brand-blue rounded-md border border-border-active-soft">
+                <ShieldCheck size={20} strokeWidth={1.5} />
               </div>
               <div>
-                <h1 className="text-xl md:text-2xl font-bold text-content-primary">
-                  Evidence Verification & GitHub Integration
+                <h1 className="text-xl md:text-2xl font-medium tracking-[-0.02em] text-content-primary">
+                  Evidence Verification &amp; GitHub Integration
                 </h1>
                 <p className="text-sm text-content-secondary">
-                  Corroborate technical resume claims against authentic repository evidence via authorized GitHub REST API.
+                  Corroborate technical resume claims against repository evidence and real commit history.
                 </p>
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2 self-start md:self-auto">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              Authorized API Mode (No Scraping)
+            <span className="inline-flex items-center gap-2 px-3 py-1 text-xs font-mono rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              Authorized API Mode
             </span>
           </div>
         </div>
@@ -131,13 +131,13 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
                 GitHub Username or Organization
               </label>
               <div className="relative">
-                <GitBranch size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-content-tertiary pointer-events-none" />
+                <GitBranch size={15} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-content-muted pointer-events-none" />
                 <input
                   type="text"
                   value={usernameInput}
                   onChange={(e) => setUsernameInput(e.target.value)}
                   placeholder="Enter GitHub username..."
-                  className="w-full !pl-9 pr-3 py-2 text-sm border border-border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue bg-white"
+                  className="w-full !pl-9 pr-3 py-2 text-sm border border-border-subtle rounded-md focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue bg-surface-subtle text-content-primary"
                   data-testid="github-username-input"
                 />
               </div>
@@ -149,13 +149,13 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
                   Personal Access Token (Optional)
                 </label>
                 <div className="relative">
-                  <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-content-tertiary pointer-events-none" />
+                  <Lock size={15} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-content-muted pointer-events-none" />
                   <input
                     type="password"
                     value={tokenInput}
                     onChange={(e) => setTokenInput(e.target.value)}
                     placeholder="ghp_... (for private repos or rate limits)"
-                    className="w-full !pl-9 pr-3 py-2 text-sm border border-border-subtle rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue bg-white"
+                    className="w-full !pl-9 pr-3 py-2 text-sm border border-border-subtle rounded-md focus:outline-none focus:ring-2 focus:ring-brand-blue/30 focus:border-brand-blue bg-surface-subtle text-content-primary"
                   />
                 </div>
               </div>
@@ -165,18 +165,18 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
               <button
                 type="submit"
                 disabled={isLoading || !usernameInput.trim()}
-                className="px-4 py-2 bg-brand-blue hover:bg-brand-blue-hover text-white text-sm font-medium rounded-lg shadow-sm transition-colors flex items-center gap-2 disabled:opacity-50"
+                className="px-4 py-2 bg-brand-blue hover:bg-brand-dark text-white text-sm font-medium rounded-md transition-colors flex items-center gap-2 disabled:opacity-50"
                 data-testid="github-connect-btn"
               >
                 {isLoading ? (
                   <>
-                    <RefreshCw size={16} className="animate-spin" />
+                    <RefreshCw size={15} strokeWidth={1.5} className="animate-spin" />
                     <span>Analyzing...</span>
                   </>
                 ) : (
                   <>
-                    <FolderGit2 size={16} />
-                    <span>Connect & Verify</span>
+                    <FolderGit2 size={15} strokeWidth={1.5} />
+                    <span>Connect &amp; Verify</span>
                   </>
                 )}
               </button>
@@ -184,7 +184,7 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowTokenInput((prev) => !prev)}
-                className="px-3 py-2 border border-border-subtle hover:bg-surface-subtle text-content-secondary text-sm font-medium rounded-lg transition-colors"
+                className="px-3 py-2 border border-border-subtle hover:bg-surface-muted bg-surface-subtle text-content-secondary text-sm font-medium rounded-md transition-colors"
                 title="Configure authorized token for private repositories"
               >
                 {showTokenInput ? "Hide PAT" : "Add Token"}
@@ -192,54 +192,54 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
             </div>
           </div>
 
-          <div className="mt-3 flex items-center gap-2 text-xs text-content-tertiary">
-            <Info size={13} className="shrink-0 text-blue-500" />
+          <div className="mt-3 flex items-center gap-2 text-xs text-content-muted">
+            <Info size={14} strokeWidth={1.5} className="shrink-0 text-brand-blue" />
             <span>
-              SkillTwin queries GitHub's official REST API endpoint (<code>/users/{usernameInput || "username"}/repos</code>). Your token is never stored and pages are never scraped.
+              SkillTwin queries GitHub&apos;s official API (<code>/users/{usernameInput || "username"}/repos</code>). Personal tokens stay strictly in-session and are never saved.
             </span>
           </div>
         </form>
       </div>
 
-      {/* Discrepancy Callouts (Non-accusatory notice as strictly requested) */}
+      {/* Discrepancy Callouts (Non-accusatory notice, light & dark adaptive) */}
       {report && report.discrepancies && report.discrepancies.length > 0 && (
         <div className="space-y-3" data-testid="discrepancy-callout-container">
           {report.discrepancies.map((disc) => (
             <div
               key={disc.canonicalName}
-              className="bg-amber-50/90 border border-amber-200/90 rounded-xl p-4 md:p-5 shadow-sm"
+              className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 rounded-lg p-4 md:p-5"
               data-testid={`discrepancy-${disc.canonicalName.toLowerCase()}`}
             >
               <div className="flex items-start gap-3.5">
-                <div className="p-2 bg-amber-100 text-amber-800 rounded-lg shrink-0 mt-0.5">
-                  <AlertTriangle size={20} />
+                <div className="p-2 bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 rounded-md shrink-0 mt-0.5">
+                  <AlertTriangle size={18} strokeWidth={1.5} />
                 </div>
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span className="font-bold text-amber-900 text-base">
+                    <span className="font-medium text-content-primary text-base">
                       {disc.canonicalName}
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded bg-amber-200/80 text-amber-900 font-medium">
+                    <span className="text-xs px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-medium">
                       Evidence Verification Notice
                     </span>
                   </div>
 
                   {/* Strictly compliant phrasing: "[Skill] is listed on your resume, but current connected evidence does not demonstrate it." */}
-                  <p className="text-sm font-medium text-amber-950 mt-1" data-testid="discrepancy-message">
+                  <p className="text-sm text-content-primary mt-1" data-testid="discrepancy-message">
                     {disc.discrepancyMessage ||
                       `${disc.canonicalName} is listed on your resume, but current connected evidence does not demonstrate it.`}
                   </p>
 
-                  <div className="mt-3 p-3 bg-white/80 border border-amber-200/70 rounded-lg text-xs text-amber-900 space-y-1">
+                  <div className="mt-3 p-3 bg-surface-canvas border border-border-subtle rounded-md text-xs text-content-secondary space-y-1.5">
                     <p>
-                      <strong>Resume Status:</strong> {disc.resumeEvidenceDetail}
+                      <strong className="text-content-primary">Resume Status:</strong> {disc.resumeEvidenceDetail}
                     </p>
                     <p>
-                      <strong>GitHub Status:</strong> {disc.githubEvidenceDetail}
+                      <strong className="text-content-primary">GitHub Status:</strong> {disc.githubEvidenceDetail}
                     </p>
                     {disc.recommendationTip && (
-                      <p className="text-blue-900 pt-1 font-medium flex items-center gap-1.5">
-                        <ArrowRight size={13} className="shrink-0 text-blue-600" />
+                      <p className="text-brand-blue pt-1 font-medium flex items-center gap-1.5">
+                        <ArrowRight size={13} strokeWidth={1.5} className="shrink-0" />
                         <span>Actionable Tip: {disc.recommendationTip}</span>
                       </p>
                     )}
@@ -254,45 +254,45 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
       {/* 2. Executive KPI Cards */}
       {report && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-white border border-border-subtle rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between text-content-tertiary mb-1">
+          <div className="bg-surface-canvas border border-border-subtle rounded-lg p-4 shadow-subtle">
+            <div className="flex items-center justify-between text-content-muted mb-1">
               <span className="text-xs font-medium">Repositories</span>
               <FolderGit2 size={16} strokeWidth={1.5} className="text-brand-blue" />
             </div>
-            <div className="text-2xl font-semibold text-content-primary tabular-nums" data-testid="stat-repos-count">
+            <div className="text-2xl font-medium text-content-primary tabular-nums" data-testid="stat-repos-count">
               {report.totalRepositories}
             </div>
             <div className="text-xs text-content-secondary mt-1">Analyzed via REST API</div>
           </div>
 
-          <div className="bg-white border border-border-subtle rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between text-content-tertiary mb-1">
+          <div className="bg-surface-canvas border border-border-subtle rounded-lg p-4 shadow-subtle">
+            <div className="flex items-center justify-between text-content-muted mb-1">
               <span className="text-xs font-medium">Verified Match</span>
-              <CheckCircle2 size={16} strokeWidth={1.5} className="text-emerald-600" />
+              <CheckCircle2 size={16} strokeWidth={1.5} className="text-emerald-600 dark:text-emerald-400" />
             </div>
-            <div className="text-2xl font-semibold text-emerald-700 tabular-nums" data-testid="stat-verified-count">
+            <div className="text-2xl font-medium text-emerald-700 dark:text-emerald-400 tabular-nums" data-testid="stat-verified-count">
               {report.summary.verifiedCount}
             </div>
-            <div className="text-xs text-content-secondary mt-1">Confirmed in code & configs</div>
+            <div className="text-xs text-content-secondary mt-1">Confirmed in code &amp; configs</div>
           </div>
 
-          <div className="bg-white border border-border-subtle rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between text-content-tertiary mb-1">
+          <div className="bg-surface-canvas border border-border-subtle rounded-lg p-4 shadow-subtle">
+            <div className="flex items-center justify-between text-content-muted mb-1">
               <span className="text-xs font-medium">Discrepancies</span>
-              <AlertTriangle size={16} strokeWidth={1.5} className="text-amber-600" />
+              <AlertTriangle size={16} strokeWidth={1.5} className="text-amber-600 dark:text-amber-400" />
             </div>
-            <div className="text-2xl font-semibold text-amber-700 tabular-nums" data-testid="stat-discrepancy-count">
+            <div className="text-2xl font-medium text-amber-700 dark:text-amber-400 tabular-nums" data-testid="stat-discrepancy-count">
               {report.summary.discrepancyCount}
             </div>
             <div className="text-xs text-content-secondary mt-1">Skills missing repo evidence</div>
           </div>
 
-          <div className="bg-white border border-border-subtle rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between text-content-tertiary mb-1">
+          <div className="bg-surface-canvas border border-border-subtle rounded-lg p-4 shadow-subtle">
+            <div className="flex items-center justify-between text-content-muted mb-1">
               <span className="text-xs font-medium">GitHub Discoveries</span>
               <Code2 size={16} strokeWidth={1.5} className="text-brand-blue" />
             </div>
-            <div className="text-2xl font-semibold text-brand-blue tabular-nums" data-testid="stat-github-only-count">
+            <div className="text-2xl font-medium text-brand-blue tabular-nums" data-testid="stat-github-only-count">
               {report.summary.githubOnlyCount}
             </div>
             <div className="text-xs text-content-secondary mt-1">Found in repos, not on resume</div>
@@ -301,18 +301,18 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
       )}
 
       {/* 3. Analyzed Repositories Showcase */}
-      <div className="bg-white border border-border-subtle rounded-xl p-6 shadow-sm">
+      <div className="bg-surface-canvas border border-border-subtle rounded-lg p-6 shadow-subtle">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-lg font-bold text-content-primary flex items-center gap-2">
-              <Boxes size={20} className="text-brand-blue" />
+            <h2 className="text-lg font-medium text-content-primary flex items-center gap-2">
+              <Boxes size={18} strokeWidth={1.5} className="text-brand-blue" />
               <span>Connected Repositories Evidence</span>
             </h2>
             <p className="text-xs text-content-secondary mt-0.5">
               Inspecting codebases, tests, Dockerfiles, and deployment configs for concrete evidence.
             </p>
           </div>
-          <span className="text-xs font-mono text-content-tertiary bg-surface-subtle px-2.5 py-1 rounded border border-border-subtle">
+          <span className="text-xs font-mono text-content-secondary bg-surface-subtle px-2.5 py-1 rounded border border-border-subtle tabular-nums">
             {repositories.length} Repositories
           </span>
         </div>
@@ -323,8 +323,8 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
               key={repo.name}
               className={`border rounded-lg p-4 transition-colors cursor-pointer ${
                 selectedRepo === repo.name
-                  ? "border-brand-blue bg-blue-50/30 shadow-sm"
-                  : "border-border-subtle hover:border-slate-300 bg-white"
+                  ? "border-brand-blue bg-brand-light"
+                  : "border-border-subtle hover:border-border-strong bg-surface-subtle"
               }`}
               onClick={() => setSelectedRepo(selectedRepo === repo.name ? null : repo.name)}
               data-testid={`repo-card-${repo.name}`}
@@ -335,16 +335,16 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
                   target="_blank"
                   rel="noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="font-bold text-sm text-brand-blue hover:underline flex items-center gap-1"
+                  className="font-medium text-sm text-brand-blue hover:underline flex items-center gap-1"
                 >
                   <span>{repo.name}</span>
-                  <ExternalLink size={12} className="opacity-60" />
+                  <ExternalLink size={12} strokeWidth={1.5} className="opacity-70" />
                 </a>
                 <span
                   className={`text-xs px-2 py-0.5 rounded font-medium ${
                     repo.activityLevel === "Active"
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-slate-100 text-slate-700"
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                      : "bg-surface-muted text-content-secondary"
                   }`}
                 >
                   {repo.activityLevel}
@@ -359,9 +359,9 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
               <div className="mb-3">
                 <div className="flex justify-between text-[11px] font-medium text-content-secondary mb-1">
                   <span>{repo.primaryLanguage}</span>
-                  <span>{repo.languages[0]?.percentage || 100}%</span>
+                  <span className="tabular-nums">{repo.languages[0]?.percentage || 100}%</span>
                 </div>
-                <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden flex">
+                <div className="h-1.5 w-full bg-surface-muted rounded-full overflow-hidden flex">
                   {repo.languages.map((lang, idx) => (
                     <div
                       key={lang.name}
@@ -383,38 +383,38 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
               <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border-subtle text-[11px]">
                 {repo.docker.detected ? (
                   <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-800 border border-blue-200 rounded font-medium"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/25 rounded font-medium"
                     data-testid={`repo-${repo.name}-docker-badge`}
                   >
-                    <Server size={11} />
+                    <Server size={11} strokeWidth={1.5} />
                     <span>Docker ({repo.docker.files?.length || 1})</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-50 text-slate-500 rounded font-medium">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-surface-muted text-content-muted rounded font-medium">
                     No Docker
                   </span>
                 )}
 
                 {repo.testing.detected ? (
                   <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded font-medium"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 rounded font-medium"
                     data-testid={`repo-${repo.name}-tests-badge`}
                   >
-                    <CheckCheck size={11} />
+                    <CheckCheck size={11} strokeWidth={1.5} />
                     <span>Tests ({repo.testing.testFileCount})</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-50 text-slate-500 rounded font-medium">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-surface-muted text-content-muted rounded font-medium">
                     No Tests
                   </span>
                 )}
 
                 {repo.deployment.detected && (
                   <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-50 text-purple-800 border border-purple-200 rounded font-medium"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-surface-muted text-content-primary border border-border-subtle rounded font-medium"
                     data-testid={`repo-${repo.name}-ci-badge`}
                   >
-                    <Layers size={11} />
+                    <Layers size={11} strokeWidth={1.5} />
                     <span>{repo.deployment.platforms?.[0] || "CI/CD"}</span>
                   </span>
                 )}
@@ -425,44 +425,44 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
 
         {/* Selected Repo Details Drawer/Preview */}
         {activeRepoObj && (
-          <div className="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-2 animate-fade-in">
-            <div className="flex justify-between items-center font-bold text-content-primary">
+          <div className="mt-4 p-4 bg-surface-subtle border border-border-subtle rounded-lg text-xs space-y-2 animate-stage-enter">
+            <div className="flex justify-between items-center font-medium text-content-primary">
               <span className="flex items-center gap-1.5 text-sm">
-                <FolderGit2 size={15} className="text-brand-blue" />
+                <FolderGit2 size={15} strokeWidth={1.5} className="text-brand-blue" />
                 <span>{activeRepoObj.fullName} — Evidence Details</span>
               </span>
               <button
                 onClick={() => setSelectedRepo(null)}
-                className="text-content-tertiary hover:text-content-primary"
+                className="text-content-muted hover:text-content-primary"
               >
                 Close
               </button>
             </div>
             <p className="text-content-secondary">
-              <strong>README Summary:</strong> {activeRepoObj.readmeSummary}
+              <strong className="text-content-primary">README Summary:</strong> {activeRepoObj.readmeSummary}
             </p>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1 text-content-secondary">
               <div>
-                <strong>Docker Evidence:</strong>{" "}
+                <strong className="text-content-primary">Docker Evidence:</strong>{" "}
                 {activeRepoObj.docker.detected
                   ? `Detected (${(activeRepoObj.docker.files || []).join(", ")})`
                   : "None detected"}
               </div>
               <div>
-                <strong>Test Suite:</strong>{" "}
+                <strong className="text-content-primary">Test Suite:</strong>{" "}
                 {activeRepoObj.testing.detected
                   ? `${activeRepoObj.testing.frameworks.join(", ")} (${activeRepoObj.testing.testFileCount} test files)`
                   : "None detected"}
               </div>
               <div>
-                <strong>CI/CD & Deployment:</strong>{" "}
+                <strong className="text-content-primary">CI/CD &amp; Deployment:</strong>{" "}
                 {activeRepoObj.deployment.detected
                   ? `${(activeRepoObj.deployment.platforms || []).join(", ")} (${activeRepoObj.deployment.configFiles.join(", ")})`
                   : "None detected"}
               </div>
             </div>
-            <div className="pt-1">
-              <strong>Dependencies detected:</strong>{" "}
+            <div className="pt-1 text-content-secondary">
+              <strong className="text-content-primary">Dependencies detected:</strong>{" "}
               {activeRepoObj.dependencies.map((d) => `${d.name}@${d.version}`).join(", ")}
             </div>
           </div>
@@ -470,11 +470,11 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
       </div>
 
       {/* 4. Cross-Verification Matrix (Resume vs GitHub) */}
-      <div className="bg-white border border-border-subtle rounded-xl p-6 shadow-sm">
+      <div className="bg-surface-canvas border border-border-subtle rounded-lg p-6 shadow-subtle">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
           <div>
-            <h2 className="text-lg font-bold text-content-primary flex items-center gap-2">
-              <CheckCheck size={20} className="text-brand-blue" />
+            <h2 className="text-lg font-medium text-content-primary flex items-center gap-2">
+              <CheckCheck size={18} strokeWidth={1.5} className="text-brand-blue" />
               <span>Resume vs. GitHub Verification Matrix</span>
             </h2>
             <p className="text-xs text-content-secondary mt-0.5">
@@ -488,7 +488,7 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
               <button
                 onClick={() => setFilterTab("all")}
                 className={`px-3 py-1 rounded transition-colors ${
-                  filterTab === "all" ? "bg-white text-content-primary shadow-xs font-semibold" : "text-content-secondary"
+                  filterTab === "all" ? "bg-surface-canvas text-content-primary font-semibold" : "text-content-secondary"
                 }`}
               >
                 All ({report?.comparisons.length || 0})
@@ -496,7 +496,7 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
               <button
                 onClick={() => setFilterTab("verified")}
                 className={`px-3 py-1 rounded transition-colors ${
-                  filterTab === "verified" ? "bg-white text-emerald-700 shadow-xs font-semibold" : "text-content-secondary"
+                  filterTab === "verified" ? "bg-surface-canvas text-emerald-700 dark:text-emerald-300 font-semibold" : "text-content-secondary"
                 }`}
               >
                 Verified ({report?.summary.verifiedCount || 0})
@@ -504,7 +504,7 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
               <button
                 onClick={() => setFilterTab("discrepancies")}
                 className={`px-3 py-1 rounded transition-colors ${
-                  filterTab === "discrepancies" ? "bg-white text-amber-700 shadow-xs font-semibold" : "text-content-secondary"
+                  filterTab === "discrepancies" ? "bg-surface-canvas text-amber-700 dark:text-amber-300 font-semibold" : "text-content-secondary"
                 }`}
               >
                 Discrepancies ({report?.summary.discrepancyCount || 0})
@@ -512,7 +512,7 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
               <button
                 onClick={() => setFilterTab("github_only")}
                 className={`px-3 py-1 rounded transition-colors ${
-                  filterTab === "github_only" ? "bg-white text-indigo-700 shadow-xs font-semibold" : "text-content-secondary"
+                  filterTab === "github_only" ? "bg-surface-canvas text-brand-blue font-semibold" : "text-content-secondary"
                 }`}
               >
                 GitHub Only ({report?.summary.githubOnlyCount || 0})
@@ -521,13 +521,13 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
 
             {/* Search Box */}
             <div className="relative">
-              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-content-tertiary pointer-events-none" />
+              <Search size={14} strokeWidth={1.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-content-muted pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search skill..."
-                className="!pl-8 pr-3 py-1 text-xs border border-border-subtle rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-blue bg-white w-36 md:w-44"
+                placeholder="Search skill"
+                className="!pl-8 pr-3 py-1 text-xs border border-border-subtle rounded-md focus:outline-none focus:ring-1 focus:ring-brand-blue bg-surface-subtle text-content-primary w-36 md:w-44"
               />
             </div>
           </div>
@@ -537,7 +537,7 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
         <div className="overflow-x-auto border border-border-subtle rounded-lg" data-testid="verification-matrix-table">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 border-b border-border-subtle text-content-secondary font-medium">
+              <tr className="bg-surface-subtle border-b border-border-subtle text-content-secondary font-medium">
                 <th className="py-3 px-4">Skill / Technology</th>
                 <th className="py-3 px-4">Resume Evidence</th>
                 <th className="py-3 px-4">GitHub Evidence</th>
@@ -549,7 +549,7 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
             <tbody className="divide-y divide-border-subtle">
               {filteredComparisons.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-content-tertiary">
+                  <td colSpan={6} className="py-8 text-center text-content-muted">
                     No skills matched current filter criteria.
                   </td>
                 </tr>
@@ -557,16 +557,16 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
                 filteredComparisons.map((item) => (
                   <tr
                     key={item.canonicalName}
-                    className={`hover:bg-slate-50/60 transition-colors ${
-                      item.status === "DISCREPANCY" ? "bg-amber-50/30" : ""
+                    className={`hover:bg-surface-muted/60 transition-colors ${
+                      item.status === "DISCREPANCY" ? "bg-amber-500/5" : ""
                     }`}
                     data-testid={`matrix-row-${item.canonicalName.toLowerCase().replace(/[^a-z0-9]/g, "-")}`}
                   >
                     {/* 1. Skill Name */}
-                    <td className="py-3 px-4 font-semibold text-content-primary">
+                    <td className="py-3 px-4 font-medium text-content-primary">
                       <div className="flex items-center gap-2">
                         <span>{item.canonicalName}</span>
-                        <span className="text-[10px] text-content-tertiary px-1.5 py-0.2 bg-slate-100 rounded">
+                        <span className="text-[11px] text-content-muted px-1.5 py-0.5 bg-surface-muted rounded">
                           {item.category}
                         </span>
                       </div>
@@ -576,12 +576,12 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-1.5">
                         {item.resumeEvidence ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold" data-testid="resume-evidence-yes">
-                            <CheckCircle2 size={13} />
+                          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium" data-testid="resume-evidence-yes">
+                            <CheckCircle2 size={13} strokeWidth={1.5} />
                             <span>Yes</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-slate-400 font-medium" data-testid="resume-evidence-no">
+                          <span className="inline-flex items-center gap-1 text-content-muted font-medium" data-testid="resume-evidence-no">
                             <span>No</span>
                           </span>
                         )}
@@ -595,12 +595,12 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-1.5">
                         {item.githubEvidence ? (
-                          <span className="inline-flex items-center gap-1 text-blue-700 font-semibold" data-testid="github-evidence-yes">
-                            <GitBranch size={13} />
+                          <span className="inline-flex items-center gap-1 text-brand-blue font-medium" data-testid="github-evidence-yes">
+                            <GitBranch size={13} strokeWidth={1.5} />
                             <span>Yes</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-slate-400 font-medium" data-testid="github-evidence-no">
+                          <span className="inline-flex items-center gap-1 text-content-muted font-medium" data-testid="github-evidence-no">
                             <span>No</span>
                           </span>
                         )}
@@ -613,12 +613,12 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
                     {/* 4. Project Evidence */}
                     <td className="py-3 px-4">
                       <span
-                        className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${
+                        className={`inline-block px-2 py-0.5 rounded text-[11px] font-medium ${
                           item.projectEvidence === "Strong"
-                            ? "bg-blue-100 text-blue-800"
+                            ? "bg-blue-500/15 text-blue-700 dark:text-blue-300"
                             : item.projectEvidence === "Moderate"
-                            ? "bg-slate-100 text-slate-700"
-                            : "bg-gray-100 text-gray-500"
+                            ? "bg-surface-muted text-content-secondary"
+                            : "bg-surface-subtle text-content-muted border border-border-subtle"
                         }`}
                         data-testid="project-evidence-badge"
                       >
@@ -629,12 +629,12 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
                     {/* 5. Confidence */}
                     <td className="py-3 px-4">
                       <span
-                        className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${
+                        className={`inline-block px-2 py-0.5 rounded text-[11px] font-medium ${
                           item.confidence === "High"
-                            ? "bg-emerald-100 text-emerald-800"
+                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                             : item.confidence === "Moderate"
-                            ? "bg-sky-100 text-sky-800"
-                            : "bg-amber-100 text-amber-800"
+                            ? "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                            : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
                         }`}
                         data-testid="confidence-badge"
                       >
@@ -645,26 +645,26 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
                     {/* 6. Status Badge */}
                     <td className="py-3 px-4">
                       {(item.status === "VERIFIED" || (item.status as any) === "verified_match") && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold text-[11px]">
-                          <CheckCircle2 size={12} className="text-emerald-600" />
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 font-medium text-[11px]">
+                          <CheckCircle2 size={12} strokeWidth={1.5} />
                           <span>Verified Match</span>
                         </span>
                       )}
                       {(item.status === "PARTIAL_MATCH" || (item.status as any) === "partial_match") && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 font-semibold text-[11px]">
-                          <CheckCircle2 size={12} className="text-sky-600" />
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/25 font-medium text-[11px]">
+                          <CheckCircle2 size={12} strokeWidth={1.5} />
                           <span>Partial Match</span>
                         </span>
                       )}
                       {(item.status === "DISCREPANCY" || (item.status as any) === "discrepancy") && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
-                          <AlertTriangle size={12} className="text-amber-600" />
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/25 font-medium text-[11px]">
+                          <AlertTriangle size={12} strokeWidth={1.5} />
                           <span>Discrepancy</span>
                         </span>
                       )}
                       {(item.status === "GITHUB_ONLY" || (item.status as any) === "github_only") && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-semibold text-[11px]">
-                          <Code2 size={12} className="text-indigo-600" />
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-brand-light text-brand-blue border border-border-active-soft font-medium text-[11px]">
+                          <Code2 size={12} strokeWidth={1.5} />
                           <span>GitHub Discovery</span>
                         </span>
                       )}
@@ -678,11 +678,11 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
       </div>
 
       {/* 5. Recommended Next Action */}
-      <div className="bg-slate-50 border border-border-subtle rounded-xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="bg-surface-subtle border border-border-subtle rounded-lg p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="font-semibold text-content-primary text-sm flex items-center gap-1.5">
-            <Cpu size={16} className="text-brand-blue" />
-            <span>Ready to convert missing evidence into production projects?</span>
+          <div className="font-medium text-content-primary text-sm flex items-center gap-1.5">
+            <Cpu size={16} strokeWidth={1.5} className="text-brand-blue" />
+            <span>Ready to convert missing evidence into production projects</span>
           </div>
           <p className="text-xs text-content-secondary">
             Use the Project Recommendation Engine to architect custom repositories targeted at skills with unverified evidence.
@@ -691,10 +691,10 @@ export const EvidencePageView: React.FC<EvidencePageViewProps> = ({
 
         <button
           onClick={() => onNavigate("project_recommendations")}
-          className="px-4 py-2 bg-brand-blue hover:bg-brand-blue-hover text-white text-xs font-semibold rounded-lg shadow-sm transition-colors flex items-center gap-1.5 shrink-0"
+          className="px-4 py-2 bg-brand-blue hover:bg-brand-dark text-white text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 shrink-0"
         >
           <span>View Recommended Projects</span>
-          <ArrowRight size={14} />
+          <ArrowRight size={14} strokeWidth={1.5} />
         </button>
       </div>
     </div>
