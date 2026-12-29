@@ -9,6 +9,8 @@ interface TechDictionary {
   canonical: string;
 }
 
+// Zero-API fallback parser used whenever Gemini is disabled, rate-limited, or offline.
+// Negative lookahead on "Go" prevents false matches on everyday phrases like "go to".
 const TECH_CATALOG: TechDictionary[] = [
   // Programming Languages
   { category: "programmingLanguages", pattern: /\b(javascript|js|es6\+?)\b/i, canonical: "JavaScript" },

@@ -15,6 +15,8 @@ export class GeminiAIProvider implements IAIProvider {
       return deterministicAIProvider.extractResume(normalizedText);
     }
 
+    // Try fast/free-tier Gemini flash variants in priority order before giving up;
+    // low temperature keeps extracted entities grounded strictly in the resume text.
     const candidateModels = [
       "gemini-flash-lite-latest",
       "gemini-3.6-flash",

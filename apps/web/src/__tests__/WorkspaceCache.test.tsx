@@ -1,8 +1,11 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import {
   WORKSPACE_CACHE_KEY,
+  GITHUB_CONTRIB_CACHE_KEY,
   loadWorkspaceSnapshot,
   saveWorkspaceSnapshot,
+  loadGithubContribCache,
+  saveGithubContribCache,
   clearWorkspaceSnapshot,
 } from "../lib/workspaceCache.js";
 import type { SafeUser } from "@skilltwin/contracts";
@@ -65,5 +68,34 @@ describe("Frontend Workspace Refresh Persistence Cache", () => {
   it("discards corrupted snapshot payloads gracefully", () => {
     window.localStorage.setItem(WORKSPACE_CACHE_KEY, "{not-valid-json");
     expect(loadWorkspaceSnapshot()).toBeNull();
+  });
+
+  it("caches GitHub contribution summary per username and clears with workspace reset", () => {
+    saveGithubContribCache({
+      username: "nikhilxagr",
+      avatarUrl: null,
+      profileUrl: "https://github.com/nikhilxagr",
+      name: "Nikhil Agrahari",
+      bio: null,
+      publicRepos: 40,
+      followers: 141,
+      totalCommitsShown: 1646,
+      activeDaysCount: 367,
+      currentStreak: 367,
+      longestStreak: 367,
+      topLanguages: [{ name: "TypeScript", count: 6, percentage: 35 }],
+      days: [{ date: "2026-12-29", count: 5, level: 2 }],
+      recentCommits: [],
+      sourceNote: "Full-year contributions from GitHub profile calendar",
+    });
+
+    const cached = loadGithubContribCache("@nikhilxagr");
+    expect(cached).not.toBeNull();
+    expect(cached?.isFresh).toBe(true);
+    expect(cached?.summary.totalCommitsShown).toBe(1646);
+
+    clearWorkspaceSnapshot();
+    expect(window.localStorage.getItem(GITHUB_CONTRIB_CACHE_KEY)).toBeNull();
+    expect(loadGithubContribCache("nikhilxagr")).toBeNull();
   });
 });

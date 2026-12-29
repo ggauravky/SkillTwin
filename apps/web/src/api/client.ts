@@ -21,14 +21,22 @@ function sanitizeUrl(raw: string): string {
   return clean.replace(/\/+$/, "");
 }
 
-const defaultApiUrl =
+const isLocalHost =
   typeof window !== "undefined" &&
-  window.location.hostname !== "localhost" &&
-  window.location.hostname !== "127.0.0.1"
-    ? "https://skilltwin-api-hafc.onrender.com"
-    : "http://localhost:4000";
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+const isDevRuntime = Boolean((import.meta as any).env?.DEV);
+const forceRemoteApi = String((import.meta as any).env?.VITE_USE_REMOTE_API || "").toLowerCase() === "true";
 
-const RAW_API_URL = (import.meta as any).env?.VITE_API_URL || defaultApiUrl;
+// When running locally in Vite dev mode, hit the local API server (`localhost:4000`)
+// even if `VITE_API_URL` in `.env` holds the deployed Render URL for production builds.
+const defaultApiUrl = isLocalHost
+  ? (import.meta as any).env?.VITE_LOCAL_API_URL || "http://localhost:4000"
+  : "https://skilltwin-api-hafc.onrender.com";
+
+const RAW_API_URL =
+  isDevRuntime && isLocalHost && !forceRemoteApi
+    ? defaultApiUrl
+    : (import.meta as any).env?.VITE_API_URL || defaultApiUrl;
 export const API_BASE_URL = sanitizeUrl(String(RAW_API_URL));
 
 let authTokenGetter: (() => Promise<string | null>) | null = null;
