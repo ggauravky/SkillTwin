@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { publicSettingsSchema } from "./public-profile.js";
 
+// User profile and sanitized session models shared between API responses and React state.
+// Intentionally excludes internal provider secrets/tokens (`SafeUser` is safe to cache client-side).
+
 export const userProfileSchema = z.object({
   headline: z.string().max(160).optional().default(""),
   targetRole: z.string().max(100).optional().default("Full Stack Developer"),

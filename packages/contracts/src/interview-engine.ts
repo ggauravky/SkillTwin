@@ -31,12 +31,9 @@ function tokenize(text: string): Set<string> {
 }
 
 /**
- * Generate a tailored interview question plan based on:
- * - user resume
- * - verified projects
- * - skill matrix
- * - target job description
- * - identified gaps
+ * Offline/deterministic fallback question generator for the Interview Simulator.
+ * Pulls concrete hooks from the user's top project, matched skill, and top job gap
+ * so practice prompts never collapse into generic trivia.
  */
 export function generateInterviewQuestions(params: {
   resume: ResumeExtraction;

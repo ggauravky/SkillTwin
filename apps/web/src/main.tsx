@@ -6,6 +6,8 @@ import { ClerkRuntimeProvider, useClerkRuntime } from "./context/ClerkRuntimeCon
 import { ThemeProvider, useTheme } from "./context/ThemeContext.js";
 import "./styles/globals.css";
 
+// Syncs Clerk internal redirects (sign-in, OAuth callback, sign-out) with SkillTwin's
+// History API router so URLs stay clean paths (`/dashboard`) without full page reloads.
 function navigateApp(to: string, replace = false): void {
   if (typeof window === "undefined") return;
   try {

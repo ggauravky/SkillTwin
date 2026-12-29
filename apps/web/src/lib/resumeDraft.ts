@@ -26,6 +26,8 @@ export function buildEditedResumeDraft(
 
   const { acceptedIds, rejectedIds, customEdits, customSummary } = decisions;
 
+  // Default undecided items to "accepted" so exported drafts reflect tailored order/rewrites
+  // unless the user explicitly rejects or custom-edits an entry.
   const getDecision = (id: string): "accepted" | "rejected" | "custom_edited" => {
     if (customEdits[id] !== undefined) return "custom_edited";
     if (rejectedIds.has(id)) return "rejected";

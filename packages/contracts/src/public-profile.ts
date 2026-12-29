@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// Public Verified Twin Profile (`/u/:username`) & recruiter JD matching contracts.
+// Handles follow strict slug rules so they map cleanly onto top-level vanity URLs.
+
 export const usernameRegex = /^[a-zA-Z0-9_-]{3,30}$/;
 
 export const publicSettingsSchema = z.object({

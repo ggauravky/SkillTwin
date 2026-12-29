@@ -1,3 +1,5 @@
+// Barrel re-export for every Zod schema, TypeScript type, and pure scoring engine
+// shared across `apps/api` and `apps/web` so client and server stay in lockstep.
 export * from "./common.js";
 export * from "./resume.js";
 export * from "./skills.js";

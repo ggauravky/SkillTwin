@@ -27,6 +27,8 @@ const BUILD_PUBLISHABLE_KEY = ((import.meta as any).env?.VITE_CLERK_PUBLISHABLE_
 const IS_TEST_MODE = (import.meta as any).env?.MODE === "test";
 const IS_PROD_BUILD = Boolean((import.meta as any).env?.PROD);
 
+// Clerk publishable keys encode the Frontend API hostname after the second underscore;
+// decoding it lets Login/Signup views flag dev-vs-prod domain mismatches clearly.
 export function decodeClerkFapiHost(publishableKey: string): string | null {
   if (!publishableKey) return null;
   const parts = publishableKey.split("_");
