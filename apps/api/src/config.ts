@@ -29,6 +29,8 @@ const managedKeys = [
   "REDIS_URL",
 ];
 
+// Strip empty strings loaded from `.env` files before cascading across fallback paths,
+// otherwise a blank line in a local `.env` overrides the root monorepo value.
 function clearBlankEnvVars() {
   for (const key of managedKeys) {
     if (process.env[key] !== undefined && !process.env[key]!.trim()) {

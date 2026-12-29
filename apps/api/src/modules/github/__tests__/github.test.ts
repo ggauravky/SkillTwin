@@ -161,4 +161,159 @@ describe("Phase 11: GitHub Evidence API Integration", () => {
     expect(Array.isArray(res.body.data)).toBe(true);
     expect(res.body.data.length).toBeGreaterThan(0);
   });
+
+  it("GET /api/v1/github/contributions returns 400 when username is omitted", async () => {
+    const res = await request(app).get("/api/v1/github/contributions");
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("MISSING_USERNAME");
+  });
+
+  it("GET /api/v1/github/contributions returns 52-week contribution days & commits", async () => {
+    const todayIso = new Date().toISOString();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input: any) => {
+      const url = String(input);
+      if (url.includes("https://github.com/users/") || url.includes("github-contributions-api")) {
+        return new Response("not html", { status: 404 });
+      }
+      if (url.includes("/users/octodev/repos")) {
+        return new Response(
+          JSON.stringify([{ name: "skilltwin-demo", full_name: "octodev/skilltwin-demo", fork: false, language: "TypeScript" }]),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/users/octodev/events/public")) {
+        return new Response(
+          JSON.stringify([
+            {
+              type: "PushEvent",
+              created_at: todayIso,
+              repo: { name: "octodev/skilltwin-demo" },
+              payload: { commits: [{ sha: "abc1234567", message: "feat: build dashboard heatmap" }] },
+            },
+          ]),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/repos/octodev/skilltwin-demo/commits")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          login: "octodev",
+          name: "Octo Dev",
+          bio: "Systems Engineer",
+          avatar_url: "https://avatars.githubusercontent.com/u/1",
+          html_url: "https://github.com/octodev",
+          public_repos: 12,
+          followers: 42,
+        }),
+        { status: 200 }
+      );
+    });
+
+    try {
+      const res = await request(app).get("/api/v1/github/contributions?username=octodev");
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe("success");
+      expect(res.body.data.username).toBe("octodev");
+      expect(res.body.data.days.length).toBe(364);
+      expect(res.body.data.totalCommitsShown).toBeGreaterThanOrEqual(1);
+      expect(res.body.data.recentCommits[0].message).toContain("build dashboard heatmap");
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("GET /api/v1/github/contributions parses free full-year public GitHub calendar & real streak", async () => {
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const cells: string[] = [];
+    const tooltips: string[] = [];
+
+    for (let offset = 29; offset >= 0; offset--) {
+      const d = new Date(today);
+      d.setUTCDate(today.getUTCDate() - offset);
+      const iso = d.toISOString().slice(0, 10);
+      const count = offset < 5 ? 4 : 1;
+      const level = offset < 5 ? 3 : 1;
+      const id = `contribution-day-component-${offset}`;
+      cells.push(`<td id="${id}" data-date="${iso}" data-level="${level}" class="ContributionCalendar-day"></td>`);
+      tooltips.push(`<tool-tip for="${id}">${count} contributions on ${iso}</tool-tip>`);
+    }
+
+    const fakeCalendarHtml = `
+      <div><h2>1,646 contributions in the last year</h2></div>
+      <table><tbody><tr>${cells.join("")}</tr></tbody></table>
+      ${tooltips.join("")}
+    `;
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input: any) => {
+      const url = String(input);
+      if (url.includes("github.com/users/streakdev/contributions?from=")) {
+        // Return 5 preceding consecutive days to confirm multi-year streak extension works cleanly
+        const priorCells: string[] = [];
+        const priorTips: string[] = [];
+        for (let offset = 34; offset >= 30; offset--) {
+          const d = new Date(today);
+          d.setUTCDate(today.getUTCDate() - offset);
+          const iso = d.toISOString().slice(0, 10);
+          const id = `prior-${offset}`;
+          priorCells.push(`<td id="${id}" data-date="${iso}" data-level="2" class="ContributionCalendar-day"></td>`);
+          priorTips.push(`<tool-tip for="${id}">2 contributions on ${iso}</tool-tip>`);
+        }
+        return new Response(`<table><tbody><tr>${priorCells.join("")}</tr></tbody></table>${priorTips.join("")}`, {
+          status: 200,
+        });
+      }
+      if (url.includes("github.com/users/streakdev/contributions")) {
+        return new Response(fakeCalendarHtml, { status: 200 });
+      }
+      if (url.includes("/users/streakdev/repos")) {
+        return new Response(
+          JSON.stringify([{ language: "TypeScript", fork: false, name: "app", full_name: "streakdev/app", owner: { login: "streakdev" } }]),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/users/streakdev/events/public")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url.includes("/repos/streakdev/app/commits")) {
+        return new Response(
+          JSON.stringify([
+            {
+              sha: "9988776655",
+              html_url: "https://github.com/streakdev/app/commit/9988776655",
+              author: { login: "streakdev" },
+              commit: { message: "feat: add multi-year streak calendar", author: { date: new Date().toISOString() } },
+            },
+          ]),
+          { status: 200 }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          login: "streakdev",
+          name: "Streak Dev",
+          avatar_url: "https://avatars.githubusercontent.com/u/2",
+          html_url: "https://github.com/streakdev",
+          public_repos: 18,
+          followers: 10,
+        }),
+        { status: 200 }
+      );
+    });
+
+    try {
+      const res = await request(app).get("/api/v1/github/contributions?username=streakdev");
+      expect(res.status).toBe(200);
+      expect(res.body.data.username).toBe("streakdev");
+      expect(res.body.data.totalCommitsShown).toBe(1646);
+      expect(res.body.data.currentStreak).toBe(35);
+      expect(res.body.data.longestStreak).toBe(35);
+      expect(res.body.data.recentCommits[0].message).toContain("multi-year streak calendar");
+      expect(res.body.data.sourceNote).toContain("GitHub profile calendar");
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });

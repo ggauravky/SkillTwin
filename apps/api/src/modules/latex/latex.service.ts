@@ -112,6 +112,7 @@ export class LatexService {
    */
   async compileLatex(texSource: string, engine = "pdflatex"): Promise<CompileResult> {
     const startTime = Date.now();
+    // Sanitize before hashing so whitespace/line-ending normalization shares cache entries
     const sanitizedTex = this.sanitizeTexSource(texSource);
     const cacheHash = crypto
       .createHash("sha256")

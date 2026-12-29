@@ -81,6 +81,8 @@ export class DocumentService {
 
     const normalizedText = normalizeDocumentText(rawText);
 
+    // Scanned image-only PDFs decode to empty or near-empty text; reject early with
+    // a clear prompt so the user knows to upload a text-selectable PDF or paste text.
     if (normalizedText.length < 30) {
       throw new DocumentProcessingError(
         "Document contains insufficient readable text. If this is a scanned PDF image, please provide a text-based resume.",

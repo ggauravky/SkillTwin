@@ -111,7 +111,8 @@ export class ConfidenceEvaluator {
       ecosystemScore = 10;
     }
 
-    // 5. Total Confidence Calculation
+    // Cap at 98 so skills corroborated only from self-reported resume text never
+    // impersonate 100% externally audited proof; floor at 25 when explicitly listed.
     const totalScore = Math.min(
       98,
       Math.max(isClaimed ? 25 : 15, directClaimScore + projectScore + experienceScore + ecosystemScore + recencyScore)

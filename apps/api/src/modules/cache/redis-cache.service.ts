@@ -6,6 +6,8 @@ interface MemoryEntry {
   expiresAt: number;
 }
 
+// Keeps cache keys deterministic across restarts while bounding local memory usage
+// when running without Redis in dev/CI.
 const MAX_MEMORY_ENTRIES = 500;
 
 export class RedisCacheService {

@@ -40,7 +40,241 @@ export interface GitHubContributionSummary {
   sourceNote: string;
 }
 
+interface ParsedCalendarResult {
+  days: GitHubContributionDay[];
+  totalContributions: number;
+  sourceNote: string;
+}
+
 export class GithubService {
+  /**
+   * Parses GitHub's public contribution calendar HTML (`https://github.com/users/:user/contributions`)
+   * without requiring OAuth or REST quota. Returns null if markup is unrecognized.
+   */
+  private parsePublicContributionHtml(html: string): ParsedCalendarResult | null {
+    if (!html || !html.includes("data-date=")) {
+      return null;
+    }
+
+    // Map companion <tool-tip for="...">N contributions on ...</tool-tip> counts by cell ID
+    const countsById = new Map<string, number>();
+    const tooltipRegex = /<tool-tip[^>]*\bfor="([^"]+)"[^>]*>([\s\S]*?)<\/tool-tip>/gi;
+    let tooltipMatch: RegExpExecArray | null;
+    while ((tooltipMatch = tooltipRegex.exec(html)) !== null) {
+      const targetId = tooltipMatch[1];
+      const text = tooltipMatch[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      if (/^No contributions\b/i.test(text)) {
+        countsById.set(targetId, 0);
+      } else {
+        const numMatch = text.match(/([\d,]+)\s+contributions?\b/i);
+        if (numMatch) {
+          countsById.set(targetId, Number(numMatch[1].replace(/,/g, "")) || 0);
+        }
+      }
+    }
+
+    // Extract each calendar day cell regardless of attribute ordering
+    const dayMap = new Map<string, GitHubContributionDay>();
+    const tdRegex = /<td\b[^>]*\bdata-date="(\d{4}-\d{2}-\d{2})"[^>]*>/gi;
+    let tdMatch: RegExpExecArray | null;
+    while ((tdMatch = tdRegex.exec(html)) !== null) {
+      const tag = tdMatch[0];
+      const date = tdMatch[1];
+      const levelMatch = tag.match(/\bdata-level="([0-4])"/i);
+      const idMatch = tag.match(/\bid="([^"]+)"/i);
+      const level = (Number(levelMatch?.[1] ?? 0) as 0 | 1 | 2 | 3 | 4);
+      const id = idMatch?.[1] ?? "";
+      const parsedCount = id && countsById.has(id) ? countsById.get(id)! : 0;
+      const count = parsedCount > 0 || level === 0 ? parsedCount : level;
+
+      dayMap.set(date, { date, count, level });
+    }
+
+    if (dayMap.size === 0) {
+      return null;
+    }
+
+    const days = Array.from(dayMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+    const summed = days.reduce((acc, day) => acc + day.count, 0);
+    const headingMatch = html.match(/([\d,]+)\s+contributions?\s+in\s+(?:the\s+last\s+year|\d{4})/i);
+    const headingTotal = headingMatch ? Number(headingMatch[1].replace(/,/g, "")) : 0;
+
+    return {
+      days,
+      totalContributions: Math.max(summed, headingTotal),
+      sourceNote: "Full-year contributions from GitHub profile calendar",
+    };
+  }
+
+  /**
+   * Fetches the user's true rolling 1-year contribution graph from free public endpoints
+   * (GitHub profile calendar first, then public mirror JSON).
+   */
+  private async fetchPublicContributionsCalendar(
+    cleanUsername: string
+  ): Promise<ParsedCalendarResult | null> {
+    try {
+      const htmlRes = await fetch(
+        `https://github.com/users/${encodeURIComponent(cleanUsername)}/contributions`,
+        {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (compatible; SkillTwin/1.0)",
+            Accept: "text/html,application/xhtml+xml",
+          },
+        }
+      );
+      if (htmlRes.ok) {
+        const html = await htmlRes.text();
+        const parsed = this.parsePublicContributionHtml(html);
+        if (parsed && parsed.days.length >= 28) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fall through to mirror JSON
+    }
+
+    try {
+      const mirrorRes = await fetch(
+        `https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(cleanUsername)}?y=last`,
+        {
+          headers: {
+            "User-Agent": "SkillTwin-Verification-Engine/1.0",
+            Accept: "application/json",
+          },
+        }
+      );
+      if (mirrorRes.ok) {
+        const data = (await mirrorRes.json()) as any;
+        if (Array.isArray(data?.contributions) && data.contributions.length > 0) {
+          const days: GitHubContributionDay[] = data.contributions
+            .filter((item: any) => typeof item?.date === "string")
+            .map((item: any) => ({
+              date: item.date,
+              count: Number(item.count || 0),
+              level: Math.min(4, Math.max(0, Number(item.level || 0))) as 0 | 1 | 2 | 3 | 4,
+            }))
+            .sort((a: GitHubContributionDay, b: GitHubContributionDay) => a.date.localeCompare(b.date));
+
+          if (days.length > 0) {
+            const summed = days.reduce((acc, day) => acc + day.count, 0);
+            const apiTotal = Number(data?.total?.lastYear || 0);
+            return {
+              days,
+              totalContributions: Math.max(summed, apiTotal),
+              sourceNote: "Full-year contributions from GitHub public calendar",
+            };
+          }
+        }
+      }
+    } catch {
+      // Fall through to GitHub REST fallback
+    }
+
+    return null;
+  }
+
+  /**
+   * When a user's active streak runs all the way back to the first visible day of the 1-year
+   * calendar, walks backwards into previous calendar years (up to 3 years) so the real
+   * multi-year streak isn't artificially cut off at 367 days.
+   */
+  private async fetchPriorDaysForStreak(
+    cleanUsername: string,
+    earliestDateKey: string
+  ): Promise<GitHubContributionDay[]> {
+    const priorDays: GitHubContributionDay[] = [];
+    let cursorEnd = earliestDateKey;
+    const earliestYear = Number(earliestDateKey.slice(0, 4));
+
+    for (let offset = 0; offset <= 2; offset++) {
+      const targetYear = earliestYear - offset;
+      const fromDate = `${targetYear}-01-01`;
+      const prevEndDateObj = new Date(`${cursorEnd}T00:00:00Z`);
+      prevEndDateObj.setUTCDate(prevEndDateObj.getUTCDate() - 1);
+      const toDate = prevEndDateObj.toISOString().slice(0, 10);
+
+      if (toDate < fromDate) {
+        continue;
+      }
+
+      try {
+        const res = await fetch(
+          `https://github.com/users/${encodeURIComponent(cleanUsername)}/contributions?from=${fromDate}&to=${toDate}`,
+          {
+            headers: {
+              "User-Agent": "Mozilla/5.0 (compatible; SkillTwin/1.0)",
+              Accept: "text/html,application/xhtml+xml",
+            },
+          }
+        );
+        if (!res.ok) break;
+        const html = await res.text();
+        const parsed = this.parsePublicContributionHtml(html);
+        if (!parsed) break;
+
+        const olderOnly = parsed.days.filter((d) => d.date < cursorEnd);
+        if (olderOnly.length === 0) break;
+
+        priorDays.unshift(...olderOnly);
+        cursorEnd = olderOnly[0].date;
+
+        // Stop walking backwards once we hit any day with zero contributions
+        if (olderOnly.some((d) => d.count === 0)) {
+          break;
+        }
+      } catch {
+        break;
+      }
+    }
+
+    return priorDays;
+  }
+
+  /**
+   * Computes current and longest non-zero daily contribution streaks from chronologically sorted days.
+   */
+  private computeStreaks(
+    days: GitHubContributionDay[],
+    todayKey: string
+  ): { activeDaysCount: number; currentStreak: number; longestStreak: number } {
+    let activeDaysCount = 0;
+    let longestStreak = 0;
+    let runningStreak = 0;
+
+    for (const day of days) {
+      if (day.count > 0) {
+        activeDaysCount++;
+        runningStreak++;
+        if (runningStreak > longestStreak) longestStreak = runningStreak;
+      } else {
+        runningStreak = 0;
+      }
+    }
+
+    let currentStreak = 0;
+    const todayIndex = days.findIndex((d) => d.date === todayKey);
+    const searchEndIndex =
+      todayIndex >= 0
+        ? todayIndex
+        : days.reduce((lastIdx, day, idx) => (day.date <= todayKey ? idx : lastIdx), days.length - 1);
+
+    if (searchEndIndex >= 0) {
+      let idx =
+        days[searchEndIndex].count > 0
+          ? searchEndIndex
+          : searchEndIndex > 0 && days[searchEndIndex - 1].count > 0
+          ? searchEndIndex - 1
+          : -1;
+      while (idx >= 0 && days[idx].count > 0) {
+        currentStreak++;
+        idx--;
+      }
+    }
+
+    return { activeDaysCount, currentStreak, longestStreak };
+  }
+
   /**
    * Fetches repositories using authorized GitHub REST API access (strictly no scraping).
    * Returns empty array if unauthorized, offline, or username not found.
@@ -159,8 +393,9 @@ export class GithubService {
   }
 
   /**
-   * Builds a 52-week GitHub-style commit contribution calendar + recent commit feed
-   * strictly from official GitHub REST / GraphQL APIs with Redis/in-memory caching.
+   * Builds a 52-week GitHub-style commit contribution calendar + recent commit feed.
+   * Uses GraphQL when a token is provided, or GitHub's free full-year public calendar
+   * (+ REST metadata & recent commits) so total contributions & streaks match github.com.
    */
   async fetchContributionActivity(
     rawUsername: string,
@@ -171,8 +406,9 @@ export class GithubService {
       throw new Error("A valid GitHub username is required.");
     }
 
-    const cacheKey = `github:contrib:${clean.toLowerCase()}:${token ? "auth" : "public"}`;
-    if (!token) {
+    const effectiveToken = token?.trim() || process.env.GITHUB_TOKEN?.trim() || "";
+    const cacheKey = `github:contrib:v3:${clean.toLowerCase()}:${effectiveToken ? "auth" : "public"}`;
+    if (!effectiveToken) {
       const cached = await cacheService.getJson<GitHubContributionSummary>(cacheKey);
       if (cached) return cached;
     }
@@ -181,33 +417,43 @@ export class GithubService {
       "User-Agent": "SkillTwin-Verification-Engine/1.0",
       Accept: "application/vnd.github.v3+json",
     };
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
+    if (effectiveToken) {
+      headers.Authorization = `Bearer ${effectiveToken}`;
     }
 
-    const profileRes = await fetch(`https://api.github.com/users/${encodeURIComponent(clean)}`, {
-      headers,
-    });
+    // Fetch public full-year contribution graph + REST profile metadata in parallel
+    const [publicCalendar, profileRes] = await Promise.all([
+      effectiveToken ? Promise.resolve(null) : this.fetchPublicContributionsCalendar(clean),
+      fetch(`https://api.github.com/users/${encodeURIComponent(clean)}`, { headers }).catch(
+        () => null
+      ),
+    ]);
 
-    if (profileRes.status === 404) {
+    if (profileRes?.status === 404) {
       throw new Error(`GitHub user '@${clean}' was not found.`);
     }
-    if (profileRes.status === 403 || profileRes.status === 429) {
+
+    const rateLimited = profileRes?.status === 403 || profileRes?.status === 429;
+    if (!publicCalendar && rateLimited) {
       throw new Error(
         "GitHub public API rate limit reached. Wait a moment or supply a personal access token in Evidence Verification."
       );
     }
-    if (!profileRes.ok) {
+    if (!publicCalendar && profileRes && !profileRes.ok) {
       throw new Error(`Failed to load GitHub profile (@${clean}): HTTP ${profileRes.status}`);
     }
+    if (!publicCalendar && !profileRes) {
+      throw new Error(`Unable to reach GitHub for @${clean}.`);
+    }
 
-    const profile = (await profileRes.json()) as any;
+    const profile = profileRes && profileRes.ok ? ((await profileRes.json()) as any) : null;
     const dayCounts = new Map<string, number>();
     const commitMap = new Map<string, GitHubRecentCommit>();
 
     // Build 52-week window ending on today's Saturday (standard GitHub calendar alignment)
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
+    const todayKey = today.toISOString().slice(0, 10);
     const endSaturday = new Date(today);
     endSaturday.setUTCDate(endSaturday.getUTCDate() + (6 - endSaturday.getUTCDay()));
     const totalDays = 52 * 7;
@@ -225,90 +471,140 @@ export class GithubService {
       dayCounts.set(dateKey, (dayCounts.get(dateKey) || 0) + delta);
     };
 
-    // Fetch public repos for language distribution + recent commit history
-    const [reposRes, eventsRes] = await Promise.all([
-      fetch(
-        `https://api.github.com/users/${encodeURIComponent(clean)}/repos?sort=pushed&per_page=20`,
-        { headers }
-      ),
-      fetch(
-        `https://api.github.com/users/${encodeURIComponent(clean)}/events/public?per_page=100`,
-        { headers }
-      ),
-    ]);
-
-    const repos = reposRes.ok ? ((await reposRes.json()) as any[]) : [];
-    const events = eventsRes.ok ? ((await eventsRes.json()) as any[]) : [];
-
+    // Fetch public repos for language breakdown & recent commit feed (skip if REST rate-limited)
     const languageCounts = new Map<string, number>();
-    for (const r of Array.isArray(repos) ? repos : []) {
-      if (r.language) {
-        languageCounts.set(r.language, (languageCounts.get(r.language) || 0) + 1);
-      }
-    }
+    if (!rateLimited) {
+      const [reposRes, eventsRes] = await Promise.all([
+        fetch(
+          `https://api.github.com/users/${encodeURIComponent(clean)}/repos?sort=pushed&per_page=20`,
+          { headers }
+        ).catch(() => null),
+        fetch(
+          `https://api.github.com/users/${encodeURIComponent(clean)}/events/public?per_page=100`,
+          { headers }
+        ).catch(() => null),
+      ]);
 
-    // Extract recent public PushEvent commits (last ~90 days)
-    for (const ev of Array.isArray(events) ? events : []) {
-      if (ev.type === "PushEvent" && Array.isArray(ev.payload?.commits)) {
-        const repoName = ev.repo?.name || clean;
-        const dateKey = toDateKey(ev.created_at);
-        for (const c of ev.payload.commits) {
-          const sha = String(c.sha || "").slice(0, 7);
-          if (!sha || commitMap.has(c.sha)) continue;
-          incrementDay(dateKey, 1);
-          commitMap.set(c.sha, {
-            sha,
-            repo: repoName,
-            message: String(c.message || "Commit").split("\n")[0],
-            date: ev.created_at || new Date().toISOString(),
-            url: `https://github.com/${repoName}/commit/${c.sha}`,
-          });
+      const repos = reposRes && reposRes.ok ? ((await reposRes.json()) as any[]) : [];
+      const events = eventsRes && eventsRes.ok ? ((await eventsRes.json()) as any[]) : [];
+
+      for (const r of Array.isArray(repos) ? repos : []) {
+        if (r.language) {
+          languageCounts.set(r.language, (languageCounts.get(r.language) || 0) + 1);
         }
       }
-    }
 
-    // Also inspect recent commits from top 5 non-fork recently pushed repos for fuller history
-    const activeRepos = (Array.isArray(repos) ? repos : [])
-      .filter((r) => !r.fork)
-      .slice(0, 5);
+      // Extract recent public PushEvent commits (last ~90 days)
+      for (const ev of Array.isArray(events) ? events : []) {
+        if (ev.type === "PushEvent" && Array.isArray(ev.payload?.commits)) {
+          const repoName = ev.repo?.name || clean;
+          const dateKey = toDateKey(ev.created_at);
+          for (const c of ev.payload.commits) {
+            const sha = String(c.sha || "").slice(0, 7);
+            if (!sha || commitMap.has(c.sha)) continue;
+            incrementDay(dateKey, 1);
+            commitMap.set(c.sha, {
+              sha,
+              repo: repoName,
+              message: String(c.message || "Commit").split("\n")[0],
+              date: ev.created_at || new Date().toISOString(),
+              url: `https://github.com/${repoName}/commit/${c.sha}`,
+            });
+          }
+        }
+      }
 
-    const repoCommitResults = await Promise.allSettled(
-      activeRepos.map(async (repo) => {
-        const fullName = repo.full_name || `${clean}/${repo.name}`;
-        const sinceIso = startDate.toISOString();
-        const res = await fetch(
-          `https://api.github.com/repos/${fullName}/commits?author=${encodeURIComponent(clean)}&since=${encodeURIComponent(sinceIso)}&per_page=100`,
-          { headers }
+      // Enrich recent commit feed from top non-fork repos when public events lack push payloads
+      // or when falling back without a 1-year contribution calendar.
+      const needMoreRecentCommits = commitMap.size < 5;
+      if (!publicCalendar && !effectiveToken) {
+        const activeRepos = (Array.isArray(repos) ? repos : [])
+          .filter((r) => !r.fork)
+          .slice(0, 5);
+
+        const repoCommitResults = await Promise.allSettled(
+          activeRepos.map(async (repo) => {
+            const fullName = repo.full_name || `${clean}/${repo.name}`;
+            const sinceIso = startDate.toISOString();
+            const res = await fetch(
+              `https://api.github.com/repos/${fullName}/commits?author=${encodeURIComponent(clean)}&since=${encodeURIComponent(sinceIso)}&per_page=100`,
+              { headers }
+            );
+            if (!res.ok) return { fullName, commits: [] as any[] };
+            const commits = (await res.json()) as any[];
+            return { fullName, commits: Array.isArray(commits) ? commits : [] };
+          })
         );
-        if (!res.ok) return { fullName, commits: [] as any[] };
-        const commits = (await res.json()) as any[];
-        return { fullName, commits: Array.isArray(commits) ? commits : [] };
-      })
-    );
 
-    for (const result of repoCommitResults) {
-      if (result.status !== "fulfilled") continue;
-      const { fullName, commits } = result.value;
-      for (const c of commits) {
-        const shaFull = String(c.sha || "");
-        const sha = shaFull.slice(0, 7);
-        const commitDate = c.commit?.author?.date || c.commit?.committer?.date || "";
-        const dateKey = toDateKey(commitDate);
-        if (!shaFull || commitMap.has(shaFull)) continue;
-        incrementDay(dateKey, 1);
-        commitMap.set(shaFull, {
-          sha,
-          repo: fullName,
-          message: String(c.commit?.message || "Commit").split("\n")[0],
-          date: commitDate || new Date().toISOString(),
-          url: c.html_url || `https://github.com/${fullName}/commit/${shaFull}`,
-        });
+        for (const result of repoCommitResults) {
+          if (result.status !== "fulfilled") continue;
+          const { fullName, commits } = result.value;
+          for (const c of commits) {
+            const shaFull = String(c.sha || "");
+            const sha = shaFull.slice(0, 7);
+            const commitDate = c.commit?.author?.date || c.commit?.committer?.date || "";
+            const dateKey = toDateKey(commitDate);
+            if (!shaFull || commitMap.has(shaFull)) continue;
+            incrementDay(dateKey, 1);
+            commitMap.set(shaFull, {
+              sha,
+              repo: fullName,
+              message: String(c.commit?.message || "Commit").split("\n")[0],
+              date: commitDate || new Date().toISOString(),
+              url: c.html_url || `https://github.com/${fullName}/commit/${shaFull}`,
+            });
+          }
+        }
+      } else if (needMoreRecentCommits) {
+        const recentRepos = (Array.isArray(repos) ? repos : [])
+          .filter((r) => !r.fork)
+          .slice(0, 3);
+
+        const feedResults = await Promise.allSettled(
+          recentRepos.map(async (repo) => {
+            const fullName = repo.full_name || `${clean}/${repo.name}`;
+            const ownerLogin = String(repo.owner?.login || clean).toLowerCase();
+            const res = await fetch(
+              `https://api.github.com/repos/${fullName}/commits?per_page=6`,
+              { headers }
+            );
+            if (!res.ok) return { fullName, isOwnedByUser: false, commits: [] as any[] };
+            const commits = (await res.json()) as any[];
+            return {
+              fullName,
+              isOwnedByUser: ownerLogin === clean.toLowerCase(),
+              commits: Array.isArray(commits) ? commits : [],
+            };
+          })
+        );
+
+        for (const result of feedResults) {
+          if (result.status !== "fulfilled") continue;
+          const { fullName, isOwnedByUser, commits } = result.value;
+          for (const c of commits) {
+            const authorLogin = String(c.author?.login || c.committer?.login || "").toLowerCase();
+            if (!isOwnedByUser && authorLogin !== clean.toLowerCase()) continue;
+
+            const shaFull = String(c.sha || "");
+            const sha = shaFull.slice(0, 7);
+            const commitDate = c.commit?.author?.date || c.commit?.committer?.date || "";
+            if (!shaFull || commitMap.has(shaFull)) continue;
+            commitMap.set(shaFull, {
+              sha,
+              repo: fullName,
+              message: String(c.commit?.message || "Commit").split("\n")[0],
+              date: commitDate || new Date().toISOString(),
+              url: c.html_url || `https://github.com/${fullName}/commit/${shaFull}`,
+            });
+          }
+        }
       }
     }
 
     // If token was provided, enrich exact full-year calendar via GitHub GraphQL API
     let usedGraphqlCalendar = false;
-    if (token) {
+    let graphqlTotal = 0;
+    if (effectiveToken) {
       try {
         const gqlRes = await fetch("https://api.github.com/graphql", {
           method: "POST",
@@ -321,6 +617,7 @@ export class GithubService {
               user(login: $login) {
                 contributionsCollection {
                   contributionCalendar {
+                    totalContributions
                     weeks {
                       contributionDays {
                         date
@@ -336,9 +633,11 @@ export class GithubService {
         });
         if (gqlRes.ok) {
           const gqlJson = (await gqlRes.json()) as any;
-          const weeks = gqlJson?.data?.user?.contributionsCollection?.contributionCalendar?.weeks;
+          const calendar = gqlJson?.data?.user?.contributionsCollection?.contributionCalendar;
+          const weeks = calendar?.weeks;
           if (Array.isArray(weeks) && weeks.length > 0) {
             usedGraphqlCalendar = true;
+            graphqlTotal = Number(calendar?.totalContributions || 0);
             dayCounts.clear();
             for (const week of weeks) {
               for (const day of week.contributionDays || []) {
@@ -350,58 +649,62 @@ export class GithubService {
           }
         }
       } catch {
-        // Keep REST activity data
+        // Keep calendar / REST fallback data
       }
     }
 
-    // Assemble ordered 52-week grid
-    const days: GitHubContributionDay[] = [];
-    let maxDayCount = 0;
-    for (let i = 0; i < totalDays; i++) {
-      const d = new Date(startDate);
-      d.setUTCDate(startDate.getUTCDate() + i);
-      const key = d.toISOString().slice(0, 10);
-      const count = d <= today ? dayCounts.get(key) || 0 : 0;
-      if (count > maxDayCount) maxDayCount = count;
-      days.push({ date: key, count, level: 0 });
-    }
-
+    // Assemble ordered full-year day grid & levels
+    let days: GitHubContributionDay[] = [];
     let totalCommitsShown = 0;
-    let activeDaysCount = 0;
-    let longestStreak = 0;
-    let runningStreak = 0;
+    let sourceNote = "Public commits across recent events & top repositories via GitHub REST API";
 
-    for (const day of days) {
-      totalCommitsShown += day.count;
-      if (day.count > 0) {
-        activeDaysCount++;
-        runningStreak++;
-        if (runningStreak > longestStreak) longestStreak = runningStreak;
-      } else {
-        runningStreak = 0;
+    if (publicCalendar && !usedGraphqlCalendar) {
+      days = publicCalendar.days;
+      totalCommitsShown = publicCalendar.totalContributions;
+      sourceNote = publicCalendar.sourceNote;
+    } else {
+      let maxDayCount = 0;
+      for (let i = 0; i < totalDays; i++) {
+        const d = new Date(startDate);
+        d.setUTCDate(startDate.getUTCDate() + i);
+        const key = d.toISOString().slice(0, 10);
+        const count = d <= today ? dayCounts.get(key) || 0 : 0;
+        if (count > maxDayCount) maxDayCount = count;
+        days.push({ date: key, count, level: 0 });
       }
 
-      if (day.count === 0) {
-        day.level = 0;
-      } else if (maxDayCount <= 2) {
-        day.level = day.count >= 2 ? 4 : 2;
-      } else {
-        const ratio = day.count / maxDayCount;
-        day.level = ratio >= 0.75 ? 4 : ratio >= 0.5 ? 3 : ratio >= 0.25 ? 2 : 1;
+      for (const day of days) {
+        totalCommitsShown += day.count;
+        if (day.count === 0) {
+          day.level = 0;
+        } else if (maxDayCount <= 2) {
+          day.level = day.count >= 2 ? 4 : 2;
+        } else {
+          const ratio = day.count / maxDayCount;
+          day.level = ratio >= 0.75 ? 4 : ratio >= 0.5 ? 3 : ratio >= 0.25 ? 2 : 1;
+        }
+      }
+
+      if (usedGraphqlCalendar) {
+        totalCommitsShown = Math.max(totalCommitsShown, graphqlTotal);
+        sourceNote = "Full-year contribution calendar via GitHub GraphQL API";
       }
     }
 
-    // Compute current streak ending today or yesterday
-    let currentStreak = 0;
-    const todayKey = today.toISOString().slice(0, 10);
-    const todayIndex = days.findIndex((d) => d.date === todayKey);
-    if (todayIndex >= 0) {
-      let idx = days[todayIndex].count > 0 ? todayIndex : todayIndex - 1;
-      while (idx >= 0 && days[idx].count > 0) {
-        currentStreak++;
-        idx--;
+    const oneYearStats = this.computeStreaks(days, todayKey);
+    let currentStreak = oneYearStats.currentStreak;
+    let longestStreak = oneYearStats.longestStreak;
+
+    // Extend streak into prior calendar years when day[0] is active so multi-year daily streaks match reality
+    if (publicCalendar && !usedGraphqlCalendar && days.length > 0 && days[0].count > 0) {
+      const priorDays = await this.fetchPriorDaysForStreak(clean, days[0].date);
+      if (priorDays.length > 0) {
+        const extendedStats = this.computeStreaks([...priorDays, ...days], todayKey);
+        currentStreak = Math.max(currentStreak, extendedStats.currentStreak);
+        longestStreak = Math.max(longestStreak, extendedStats.longestStreak);
       }
     }
+    const activeDaysCount = oneYearStats.activeDaysCount;
 
     const totalLangRepos = Array.from(languageCounts.values()).reduce((a, b) => a + b, 0) || 1;
     const topLanguages = Array.from(languageCounts.entries())
@@ -418,13 +721,13 @@ export class GithubService {
       .slice(0, 8);
 
     const summary: GitHubContributionSummary = {
-      username: profile.login || clean,
-      avatarUrl: profile.avatar_url || null,
-      profileUrl: profile.html_url || `https://github.com/${clean}`,
-      name: profile.name || null,
-      bio: profile.bio || null,
-      publicRepos: Number(profile.public_repos || 0),
-      followers: Number(profile.followers || 0),
+      username: profile?.login || clean,
+      avatarUrl: profile?.avatar_url || `https://github.com/${encodeURIComponent(clean)}.png`,
+      profileUrl: profile?.html_url || `https://github.com/${encodeURIComponent(clean)}`,
+      name: profile?.name || null,
+      bio: profile?.bio || null,
+      publicRepos: Number(profile?.public_repos || 0),
+      followers: Number(profile?.followers || 0),
       totalCommitsShown,
       activeDaysCount,
       currentStreak,
@@ -432,12 +735,10 @@ export class GithubService {
       topLanguages,
       days,
       recentCommits,
-      sourceNote: usedGraphqlCalendar
-        ? "Full-year contribution calendar via GitHub GraphQL API"
-        : "Public commits across recent events & top repositories via GitHub REST API",
+      sourceNote,
     };
 
-    if (!token) {
+    if (!effectiveToken) {
       await cacheService.setJson(cacheKey, summary, 900);
     }
     return summary;

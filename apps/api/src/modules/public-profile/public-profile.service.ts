@@ -17,6 +17,7 @@ export class PublicProfileService {
    * Normalize username parameter by stripping leading '@' and lowercasing
    */
   normalizeUsername(raw: string): string {
+    // Allow users to share links as `/u/@handle` or `/u/handle` interchangeably
     return (raw || "").trim().toLowerCase().replace(/^@+/, "");
   }
 

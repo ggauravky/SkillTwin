@@ -86,9 +86,8 @@ export class JobTailoringEngine {
     };
   }
 
-  // ==========================================
-  // Helper methods to reliably extract job skills
-  // ==========================================
+  // Accept both current top-level `{ requiredSkills }` and older `{ requirements: { requiredSkills } }`
+  // payloads so previously saved job analyses remain compatible after reloads.
   private getRequiredSkillNames(job: JobExtraction): string[] {
     const list: string[] = [];
     if (Array.isArray(job.requiredSkills)) {
