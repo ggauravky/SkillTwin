@@ -1004,6 +1004,27 @@ export async function updateUserProfile(data: UpdateProfileRequest): Promise<Saf
   return body.user;
 }
 
+export async function uploadProfileAvatar(file: File): Promise<SafeUser> {
+  const formData = new FormData();
+  formData.append("avatar", file);
+
+  const response = await fetch(`${API_BASE_URL}/api/v1/profile/avatar`, {
+    method: "POST",
+    headers: { ...(await getAuthHeaders()) },
+    body: formData,
+    credentials: "include",
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || body.success === false) {
+    throw new ApiError(
+      body.message || "Failed to upload profile image.",
+      body.code,
+      response.status
+    );
+  }
+  return body.user;
+}
+
 /**
  * FEATURE 1: Retrieve public verified digital twin dossier by username
  * No authentication required.

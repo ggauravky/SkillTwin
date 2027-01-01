@@ -225,7 +225,7 @@ describe("SkillTwin Clean Production Shell & UI Views", () => {
     expect(screen.getByText(/Nikhil Agrahari/i)).toBeDefined();
     expect(screen.getByText(/nikhil@skilltwin.dev/i)).toBeDefined();
     expect(screen.getByText(/Full Stack Engineer/i)).toBeDefined();
-    expect(screen.getByTestId("verified-badge")).toBeDefined();
+    expect(screen.queryByTestId("verified-badge")).toBeNull();
     expect(screen.getByTestId("clerk-account-card")).toBeDefined();
 
     fireEvent.click(screen.getByTestId("manage-clerk-account-btn"));

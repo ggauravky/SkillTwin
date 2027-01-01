@@ -140,9 +140,18 @@ export class PublicProfileService {
     const profile = await this.getPublicProfileByUsername(rawUsername);
     if (!profile) return null;
 
-    // Check if user allows recruiter JD matching
+    // Check if user allows recruiter JD matching (same lookup rules as getPublicProfileByUsername)
     const cleanUsername = this.normalizeUsername(rawUsername);
-    const user = await dbService.users.findOne({ username: cleanUsername });
+    let user = await dbService.users.findOne({ username: cleanUsername });
+    if (!user) {
+      const allUsers = await dbService.users.find();
+      user =
+        allUsers.find(
+          (u) =>
+            (u.username && u.username.toLowerCase() === cleanUsername) ||
+            u._id === cleanUsername
+        ) || null;
+    }
     if (user?.publicSettings && user.publicSettings.allowRecruiterJdMatch === false) {
       return null;
     }
