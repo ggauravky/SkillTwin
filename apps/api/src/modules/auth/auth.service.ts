@@ -53,6 +53,7 @@ export function toSafeUser(user: UserDoc): SafeUser {
         : String(user.emailVerifiedAt)
       : null,
     avatarUrl: user.avatarUrl || "",
+    githubUsername: user.githubUsername || "",
     profile: {
       headline: user.profile?.headline || "",
       targetRole: user.profile?.targetRole || "Full Stack Developer",
@@ -268,6 +269,16 @@ export class AuthService {
       updates.avatarUrl = data.avatarUrl;
     }
 
+    if (data.githubUsername !== undefined) {
+      const cleanGh = data.githubUsername
+        .trim()
+        .replace(/^https?:\/\/(?:www\.)?github\.com\//i, "")
+        .replace(/^@+/, "")
+        .split(/[/?#]/)[0]
+        .trim();
+      updates.githubUsername = cleanGh || undefined;
+    }
+
     if (data.username !== undefined) {
       const cleanUsername = data.username.trim().toLowerCase();
       const existingWithUsername = await dbService.users.findOne({ username: cleanUsername });
@@ -286,6 +297,17 @@ export class AuthService {
         ...(user.publicSettings || createDefaultPublicSettings(user.username || "")),
         ...data.publicSettings,
       };
+      if (data.publicSettings.githubUrl !== undefined) {
+        const extractedGh = data.publicSettings.githubUrl
+          .trim()
+          .replace(/^https?:\/\/(?:www\.)?github\.com\//i, "")
+          .replace(/^@+/, "")
+          .split(/[/?#]/)[0]
+          .trim();
+        if (extractedGh) {
+          updates.githubUsername = extractedGh;
+        }
+      }
       if (data.publicSettings.username) {
         const cleanUsername = data.publicSettings.username.trim().toLowerCase();
         const existingWithUsername = await dbService.users.findOne({ username: cleanUsername });

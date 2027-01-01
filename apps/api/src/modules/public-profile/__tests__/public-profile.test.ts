@@ -1,12 +1,79 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, vi } from "vitest";
 import request from "supertest";
 import { app } from "../../../app.js";
 import { dbService } from "../../database/database.service.js";
 import type { UserDoc } from "../../database/database.types.js";
+import { githubService } from "../../github/github.service.js";
 
 describe("Feature 1: Public 'Verified Twin' Recruiter Dossier & JD Matcher API", () => {
   beforeEach(async () => {
     await dbService.clearAll();
+    vi.restoreAllMocks();
+
+    vi.spyOn(githubService, "fetchPublicProfileSnapshot").mockResolvedValue({
+      username: "nikhilxagr",
+      totalRepositories: 40,
+      totalLinesOfCode: 112450,
+      featuredProjects: [
+        {
+          name: "SkillTwin",
+          description: "Evidence-first developer career platform",
+          languages: ["TypeScript", "React"],
+          repoUrl: "https://github.com/nikhilxagr/SkillTwin",
+          stars: 18,
+          architectureHighlights: ["18 GitHub stars", "Default branch: main"],
+          verifiedMetrics: { loc: 42300 },
+        },
+      ],
+      languageBreakdown: [
+        { language: "TypeScript", percentage: 58 },
+        { language: "JavaScript", percentage: 42 },
+      ],
+      skills: [
+        {
+          name: "TypeScript",
+          category: "core",
+          level: "advanced",
+          verifiedByGithub: true,
+          evidenceSnippet: "Detected across GitHub repositories (58% share, ~65,221 LOC)",
+        },
+        {
+          name: "React",
+          category: "frontend",
+          level: "advanced",
+          verifiedByGithub: true,
+          evidenceSnippet: "Detected across GitHub repositories",
+        },
+        {
+          name: "Node.js",
+          category: "backend",
+          level: "advanced",
+          verifiedByGithub: true,
+          evidenceSnippet: "Detected across GitHub repositories",
+        },
+        {
+          name: "PostgreSQL",
+          category: "backend",
+          level: "intermediate",
+          verifiedByGithub: true,
+          evidenceSnippet: "Detected across GitHub repositories",
+        },
+        {
+          name: "Docker",
+          category: "devops",
+          level: "intermediate",
+          verifiedByGithub: true,
+          evidenceSnippet: "Detected across GitHub repositories",
+        },
+        {
+          name: "Git & CI/CD",
+          category: "devops",
+          level: "advanced",
+          verifiedByGithub: true,
+          evidenceSnippet: "Detected GitHub Actions workflows across repositories",
+        },
+      ],
+    });
   });
 
   const createTestUser = async (
@@ -69,9 +136,11 @@ describe("Feature 1: Public 'Verified Twin' Recruiter Dossier & JD Matcher API",
     expect(profile.headline).toBe("Senior Full Stack & AI Systems Engineer");
     expect(profile.targetRole).toBe("Senior Full Stack Engineer");
     expect(profile.verifiedBadges.emailVerified).toBe(true);
-    expect(profile.verifiedBadges.totalRepositoriesAnalyzed).toBeGreaterThan(0);
+    expect(profile.verifiedBadges.totalRepositoriesAnalyzed).toBe(40);
+    expect(profile.verifiedBadges.totalLinesOfCode).toBe(112450);
     expect(profile.skills.length).toBeGreaterThan(0);
     expect(profile.featuredProjects.length).toBeGreaterThan(0);
+    expect(profile.featuredProjects[0].stars).toBe(18);
     expect(profile.socials.github).toBe("https://github.com/nikhilxagr");
     expect(profile.socials.linkedin).toBe("https://linkedin.com/in/nikhilagrahari");
 
@@ -216,5 +285,53 @@ describe("Feature 1: Public 'Verified Twin' Recruiter Dossier & JD Matcher API",
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
     expect(res.body.message).toContain("recruiter matching is disabled");
+  });
+
+  it("merges user-added custom real projects and liveUrls into featuredProjects", async () => {
+    await createTestUser({
+      publicSettings: {
+        username: "nikhil",
+        isPublic: true,
+        allowRecruiterJdMatch: true,
+        showGithubEvidence: true,
+        showSkillMatrix: true,
+        showProjects: true,
+        portfolioUrl: "https://nikhil.dev",
+        customProjects: [
+          {
+            id: "proj-1",
+            name: "SkillTwin",
+            description: "Evidence-first developer career platform",
+            liveUrl: "https://yourskilltwin.vercel.app",
+            repoUrl: "https://github.com/nikhilxagr/SkillTwin",
+            technologies: ["TypeScript", "React"],
+          },
+          {
+            id: "proj-2",
+            name: "DeployPulse",
+            description: "Zero-config edge uptime tracker.",
+            liveUrl: "https://deploypulse.dev",
+            repoUrl: "https://github.com/nikhilxagr/deploypulse",
+            technologies: ["Go", "Redis"],
+          },
+        ],
+      },
+    });
+
+    const res = await request(app).get("/api/v1/public/twin/nikhil");
+
+    expect(res.status).toBe(200);
+    const featured = res.body.profile.featuredProjects;
+    expect(res.body.profile.socials.portfolio).toBe("https://nikhil.dev");
+
+    const customDeployPulse = featured.find((p: any) => p.name === "DeployPulse");
+    expect(customDeployPulse).toBeDefined();
+    expect(customDeployPulse.liveUrl).toBe("https://deploypulse.dev");
+    expect(customDeployPulse.languages).toEqual(["Go", "Redis"]);
+
+    const mergedSkillTwin = featured.find((p: any) => p.name === "SkillTwin");
+    expect(mergedSkillTwin).toBeDefined();
+    expect(mergedSkillTwin.liveUrl).toBe("https://yourskilltwin.vercel.app");
+    expect(mergedSkillTwin.stars).toBe(18);
   });
 });

@@ -157,4 +157,68 @@ describe("Feature 1: PublicTwinView Component & Recruiter JD Matcher", () => {
       expect(screen.getByText(/secret_user/i)).toBeDefined();
     });
   });
+
+  it("collapses verified skills behind 'View All Skills' when >6 skills exist and expands on click", async () => {
+    const nineSkills = Array.from({ length: 9 }, (_, i) => ({
+      name: `Skill-${i + 1}`,
+      category: "core",
+      level: "advanced",
+      verifiedByGithub: true,
+      evidenceSnippet: `Verified in repo ${i + 1}`,
+    }));
+
+    vi.mocked(apiClient.getPublicTwinProfile).mockResolvedValueOnce({
+      ...mockProfile,
+      skills: nineSkills,
+    } as any);
+
+    render(<PublicTwinView username="nikhil-many" onNavigate={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("featured-projects-section")).toBeDefined();
+      expect(screen.getByTestId("public-twin-footer")).toBeDefined();
+      expect(screen.getByTestId("view-all-skills-btn")).toBeDefined();
+    });
+
+    // Only initial 6 skills visible before clicking View All Skills
+    expect(screen.getByText("Skill-6")).toBeDefined();
+    expect(screen.queryByText("Skill-7")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("view-all-skills-btn"));
+    expect(screen.getByText("Skill-7")).toBeDefined();
+    expect(screen.getByText("Skill-9")).toBeDefined();
+  });
+
+  it("renders Live Portfolio social link and Live Site link on featured projects", async () => {
+    vi.mocked(apiClient.getPublicTwinProfile).mockResolvedValueOnce({
+      ...mockProfile,
+      socials: {
+        ...mockProfile.socials,
+        portfolio: "https://nikhil.dev",
+      },
+      featuredProjects: [
+        {
+          name: "DeployPulse",
+          description: "Zero-config edge uptime tracker.",
+          languages: ["Go", "Redis"],
+          liveUrl: "https://deploypulse.dev",
+          repoUrl: "https://github.com/nikhilxagr/deploypulse",
+        },
+      ],
+    } as any);
+
+    render(<PublicTwinView username="nikhil" onNavigate={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Live Portfolio")).toBeDefined();
+      const liveSiteLink = screen.getByRole("link", { name: /Live Site/i });
+      expect(liveSiteLink.getAttribute("href")).toBe("https://deploypulse.dev");
+      const githubLinks = screen.getAllByRole("link", { name: /^GitHub$/i });
+      expect(
+        githubLinks.some(
+          (a) => a.getAttribute("href") === "https://github.com/nikhilxagr/deploypulse"
+        )
+      ).toBe(true);
+    });
+  });
 });

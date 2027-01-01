@@ -2,11 +2,22 @@ import {
   compareGithubEvidence,
   type AnalyzedRepository,
   type GithubEvidenceReport,
+  type PublicFeaturedProject,
+  type PublicVerifiedSkill,
   type ResumeExtraction,
   type SkillMatrix,
 } from "@skilltwin/contracts";
 import { githubEvidenceRepository } from "./github.repository.js";
 import { cacheService } from "../cache/redis-cache.service.js";
+
+export interface PublicGitHubSnapshot {
+  username: string;
+  totalRepositories: number;
+  totalLinesOfCode: number;
+  featuredProjects: PublicFeaturedProject[];
+  languageBreakdown: Array<{ language: string; percentage: number }>;
+  skills: PublicVerifiedSkill[];
+}
 
 export interface GitHubContributionDay {
   date: string;
@@ -742,6 +753,197 @@ export class GithubService {
       await cacheService.setJson(cacheKey, summary, 900);
     }
     return summary;
+  }
+
+  /**
+   * Fetches real repository counts, code volume (converted from actual GitHub language byte counts),
+   * starred projects, and language breakdown for a user's Public Twin Dossier. Cached in Redis.
+   */
+  async fetchPublicProfileSnapshot(
+    rawUsername: string,
+    token?: string
+  ): Promise<PublicGitHubSnapshot | null> {
+    const clean = rawUsername
+      .trim()
+      .replace(/^https?:\/\/(?:www\.)?github\.com\//i, "")
+      .replace(/^@+/, "")
+      .split(/[/?#]/)[0]
+      .trim();
+    if (!clean) return null;
+
+    const effectiveToken = token?.trim() || process.env.GITHUB_TOKEN?.trim() || "";
+    const cacheKey = `github:public-snapshot:v1:${clean.toLowerCase()}`;
+    if (!effectiveToken) {
+      const cached = await cacheService.getJson<PublicGitHubSnapshot>(cacheKey);
+      if (cached) return cached;
+    }
+
+    const headers: Record<string, string> = {
+      "User-Agent": "SkillTwin-Verification-Engine/1.0",
+      Accept: "application/vnd.github.v3+json",
+    };
+    if (effectiveToken) {
+      headers.Authorization = `Bearer ${effectiveToken}`;
+    }
+
+    try {
+      const [profileRes, reposRes] = await Promise.all([
+        fetch(`https://api.github.com/users/${encodeURIComponent(clean)}`, {
+          headers,
+          signal: AbortSignal.timeout(2500),
+        }),
+        fetch(
+          `https://api.github.com/users/${encodeURIComponent(clean)}/repos?sort=pushed&per_page=100`,
+          {
+            headers,
+            signal: AbortSignal.timeout(2500),
+          }
+        ),
+      ]);
+
+      if (!profileRes.ok || !reposRes.ok) {
+        return null;
+      }
+
+      const profile = (await profileRes.json()) as any;
+      const rawRepos = (await reposRes.json()) as any[];
+      if (!profile?.login || !Array.isArray(rawRepos)) {
+        return null;
+      }
+
+      const ownRepos = rawRepos.filter((r) => !r.fork);
+      const totalRepositories = Number(profile.public_repos ?? ownRepos.length) || ownRepos.length;
+
+      // Highlight top starred & recently active repositories first
+      const rankedRepos = [...ownRepos].sort((a, b) => {
+        const starDiff = Number(b.stargazers_count || 0) - Number(a.stargazers_count || 0);
+        if (starDiff !== 0) return starDiff;
+        return new Date(b.pushed_at || 0).getTime() - new Date(a.pushed_at || 0).getTime();
+      });
+
+      const topForLanguageAudit = rankedRepos.slice(0, 6);
+      const langResponses = await Promise.allSettled(
+        topForLanguageAudit.map(async (repo) => {
+          const fullName = repo.full_name || `${clean}/${repo.name}`;
+          const res = await fetch(`https://api.github.com/repos/${fullName}/languages`, {
+            headers,
+            signal: AbortSignal.timeout(2000),
+          });
+          if (!res.ok) return { id: repo.id, langs: {} as Record<string, number> };
+          const langs = (await res.json()) as Record<string, number>;
+          return { id: repo.id, langs: langs && typeof langs === "object" ? langs : {} };
+        })
+      );
+
+      const repoLanguagesMap = new Map<string | number, Record<string, number>>();
+      const globalLanguageBytes = new Map<string, number>();
+
+      for (const result of langResponses) {
+        if (result.status !== "fulfilled") continue;
+        repoLanguagesMap.set(result.value.id, result.value.langs);
+        for (const [lang, bytes] of Object.entries(result.value.langs)) {
+          globalLanguageBytes.set(lang, (globalLanguageBytes.get(lang) || 0) + Number(bytes || 0));
+        }
+      }
+
+      // Compute real estimated lines of code across all owned repositories
+      let totalLinesOfCode = 0;
+      const featuredProjects: PublicFeaturedProject[] = [];
+
+      for (const repo of ownRepos) {
+        const langRecord = repoLanguagesMap.get(repo.id);
+        if (langRecord && Object.keys(langRecord).length > 0) {
+          const repoBytes = Object.values(langRecord).reduce((acc, val) => acc + Number(val || 0), 0);
+          totalLinesOfCode += Math.max(0, Math.round(repoBytes / 38));
+        } else {
+          // GitHub reports repo `size` in KB (excluding forks above); ~85 bytes/line accounts for git metadata overhead
+          const sizeKb = Number(repo.size || 0);
+          if (sizeKb > 0) {
+            totalLinesOfCode += Math.round((sizeKb * 1024) / 85);
+          }
+          if (repo.language && !globalLanguageBytes.has(repo.language)) {
+            globalLanguageBytes.set(repo.language, Math.max(1000, sizeKb * 256));
+          }
+        }
+      }
+
+      for (const repo of rankedRepos.slice(0, 4)) {
+        const langRecord = repoLanguagesMap.get(repo.id) || {};
+        const sortedLangs = Object.entries(langRecord)
+          .sort((a, b) => Number(b[1]) - Number(a[1]))
+          .map(([lang]) => lang);
+        const repoLanguages =
+          sortedLangs.length > 0
+            ? sortedLangs.slice(0, 4)
+            : repo.language
+            ? [String(repo.language)]
+            : ["Code"];
+
+        const repoBytes = Object.values(langRecord).reduce((acc, val) => acc + Number(val || 0), 0);
+        const repoLoc =
+          repoBytes > 0
+            ? Math.max(1, Math.round(repoBytes / 38))
+            : Math.max(0, Math.round((Number(repo.size || 0) * 1024) / 85));
+
+        const highlights: string[] = [];
+        if (Number(repo.stargazers_count || 0) > 0) {
+          highlights.push(`${repo.stargazers_count} GitHub ${repo.stargazers_count === 1 ? "star" : "stars"}`);
+        }
+        if (Array.isArray(repo.topics) && repo.topics.length > 0) {
+          highlights.push(`Topics: ${repo.topics.slice(0, 3).join(", ")}`);
+        }
+        if (repo.default_branch) {
+          highlights.push(`Default branch: ${repo.default_branch}`);
+        }
+
+        featuredProjects.push({
+          name: repo.name,
+          description: repo.description || "Public GitHub repository",
+          languages: repoLanguages,
+          repoUrl: repo.html_url || `https://github.com/${clean}/${repo.name}`,
+          stars: Number(repo.stargazers_count || 0),
+          architectureHighlights: highlights,
+          verifiedMetrics: repoLoc > 0 ? { loc: repoLoc } : undefined,
+        });
+      }
+
+      const totalLangBytes = Array.from(globalLanguageBytes.values()).reduce((a, b) => a + b, 0) || 1;
+      const languageBreakdown = Array.from(globalLanguageBytes.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([language, bytes]) => ({
+          language,
+          percentage: Math.max(1, Math.round((bytes / totalLangBytes) * 100)),
+        }));
+
+      const skills: PublicVerifiedSkill[] = languageBreakdown.map((item) => {
+        const bytes = globalLanguageBytes.get(item.language) || 0;
+        const estLoc = Math.max(1, Math.round(bytes / 38));
+        return {
+          name: item.language,
+          category: "core",
+          level: item.percentage >= 25 ? "advanced" : "intermediate",
+          verifiedByGithub: true,
+          evidenceSnippet: `Detected across GitHub repositories (${item.percentage}% share, ~${estLoc.toLocaleString()} LOC)`,
+        };
+      });
+
+      const snapshot: PublicGitHubSnapshot = {
+        username: profile.login,
+        totalRepositories,
+        totalLinesOfCode,
+        featuredProjects,
+        languageBreakdown,
+        skills,
+      };
+
+      if (!effectiveToken) {
+        await cacheService.setJson(cacheKey, snapshot, 900);
+      }
+      return snapshot;
+    } catch {
+      return null;
+    }
   }
 
   /**

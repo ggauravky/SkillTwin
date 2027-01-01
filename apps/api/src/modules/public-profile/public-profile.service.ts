@@ -1,4 +1,5 @@
 import {
+  computeCareerReadiness,
   type PublicTwinProfile,
   type PublicVerifiedSkill,
   type PublicFeaturedProject,
@@ -6,7 +7,7 @@ import {
 } from "@skilltwin/contracts";
 import { dbService } from "../database/database.service.js";
 import type { UserDoc, SkillProfileDoc, ResumeDoc } from "../database/database.types.js";
-import { githubService } from "../github/github.service.js";
+import { githubService, type PublicGitHubSnapshot } from "../github/github.service.js";
 import { DeterministicJobParser } from "../job/deterministic-job.parser.js";
 import { skillNormalizer } from "../skills/index.js";
 
@@ -21,8 +22,20 @@ export class PublicProfileService {
     return (raw || "").trim().toLowerCase().replace(/^@+/, "");
   }
 
+  private extractGithubUsername(rawUrlOrHandle?: string): string | undefined {
+    if (!rawUrlOrHandle) return undefined;
+    const cleaned = rawUrlOrHandle
+      .trim()
+      .replace(/^https?:\/\/(?:www\.)?github\.com\//i, "")
+      .replace(/^@+/, "")
+      .split(/[/?#]/)[0]
+      .trim();
+    return cleaned || undefined;
+  }
+
   /**
    * Fetch and construct a sanitized, recruiter-facing Public Twin Profile
+   * using real database records and live GitHub repository telemetry (zero hardcoded mocks).
    */
   async getPublicProfileByUsername(rawUsername: string): Promise<PublicTwinProfile | null> {
     const cleanUsername = this.normalizeUsername(rawUsername);
@@ -31,7 +44,6 @@ export class PublicProfileService {
     // 1. Look up user by username (or fallback by _id if needed)
     let user = await dbService.users.findOne({ username: cleanUsername });
     if (!user) {
-      // Check case-insensitive match among users
       const allUsers = await dbService.users.find();
       user =
         allUsers.find(
@@ -43,7 +55,7 @@ export class PublicProfileService {
 
     if (!user) return null;
 
-    // 2. Check privacy settings: if profile is explicitly private, return null
+    // 2. Respect explicit private visibility toggle
     if (user.publicSettings && user.publicSettings.isPublic === false) {
       return null;
     }
@@ -62,7 +74,7 @@ export class PublicProfileService {
       portfolioUrl: "",
     };
 
-    // 3. Retrieve user's resume data & skill profile if available
+    // 3. Retrieve user's resume data & skill profile from persistence
     const userResumes = await dbService.resumes.find({ userId: user._id });
     const latestResume: ResumeDoc | undefined = userResumes.sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -72,47 +84,120 @@ export class PublicProfileService {
       userId: user._id,
     });
 
-    // 4. Retrieve GitHub signals
-    const ghReport = githubService.getLatestReport();
-    const githubUsername = user.githubUsername || ghReport?.username || undefined;
+    // 4. Resolve this user's own GitHub handle and fetch real repository + LOC telemetry
+    const rawLatestReport = githubService.getLatestReport();
+    const resolvedGithubHandle =
+      this.extractGithubUsername(user.githubUsername) ||
+      this.extractGithubUsername(settings.githubUrl) ||
+      (rawLatestReport?.username &&
+      (rawLatestReport.username.toLowerCase() === cleanUsername ||
+        rawLatestReport.username.toLowerCase() === (user.username || "").toLowerCase())
+        ? rawLatestReport.username
+        : undefined);
+
+    const matchingGhReport =
+      rawLatestReport &&
+      resolvedGithubHandle &&
+      rawLatestReport.username.toLowerCase() === resolvedGithubHandle.toLowerCase()
+        ? rawLatestReport
+        : null;
+
+    const liveGithubSnapshot: PublicGitHubSnapshot | null =
+      settings.showGithubEvidence !== false && resolvedGithubHandle
+        ? await githubService.fetchPublicProfileSnapshot(resolvedGithubHandle)
+        : null;
 
     // 5. Build verified skills list
     let skills: PublicVerifiedSkill[] = [];
     if (settings.showSkillMatrix !== false) {
-      skills = this.compileVerifiedSkills(user, latestResume, skillProfile, ghReport);
+      skills = this.compileVerifiedSkills(
+        latestResume,
+        skillProfile,
+        matchingGhReport,
+        liveGithubSnapshot
+      );
     }
 
-    // 6. Build featured projects
+    // 6. Build featured repositories & projects (user-pinned live projects + GitHub repos)
     let featuredProjects: PublicFeaturedProject[] = [];
     if (settings.showProjects !== false) {
-      featuredProjects = this.compileFeaturedProjects(user, latestResume, ghReport);
+      featuredProjects = this.compileFeaturedProjects(
+        latestResume,
+        matchingGhReport,
+        liveGithubSnapshot,
+        settings.customProjects
+      );
     }
 
-    // 7. Calculate top languages and stats
-    const topLanguages = this.compileLanguageStats(skills, ghReport);
+    // 7. Real language breakdown & authentic readiness score
+    const topLanguages = this.compileLanguageStats(skills, matchingGhReport, liveGithubSnapshot);
+
+    const ghReportLoc = matchingGhReport
+      ? (matchingGhReport.analyzedRepositories || []).reduce((total, repo) => {
+          const repoBytes = (repo.languages || []).reduce((s, l) => s + Number(l.bytes || 0), 0);
+          return total + (repoBytes > 0 ? Math.round(repoBytes / 38) : 0);
+        }, 0)
+      : 0;
+
+    const totalRepositoriesAnalyzed =
+      settings.showGithubEvidence !== false
+        ? liveGithubSnapshot?.totalRepositories ?? matchingGhReport?.totalRepositories ?? 0
+        : 0;
+
+    const totalLinesOfCode =
+      settings.showGithubEvidence !== false
+        ? liveGithubSnapshot?.totalLinesOfCode ?? ghReportLoc
+        : 0;
+
+    const verifiedSkillsCount = skills.filter((s) => s.verifiedByGithub).length;
+
+    let readinessScore: number | undefined;
+    if (skillProfile?.matrix && skillProfile.matrix.items.length > 0) {
+      readinessScore = computeCareerReadiness({
+        resume: latestResume?.resumeData || null,
+        matrix: skillProfile.matrix,
+      }).overallScore;
+    } else if (skills.length > 0 || totalRepositoriesAnalyzed > 0 || Boolean(latestResume)) {
+      // Deterministic evidence score when no job benchmark is loaded yet
+      const emailSignal = user.emailVerified ? 10 : 0;
+      const repoSignal = Math.min(35, totalRepositoriesAnalyzed * 3);
+      const skillSignal = Math.min(35, skills.length * 4 + verifiedSkillsCount * 2);
+      const projectSignal = Math.min(20, featuredProjects.length * 5);
+      readinessScore = Math.min(96, emailSignal + repoSignal + skillSignal + projectSignal);
+    }
 
     // 8. Badges
     const verifiedBadges = {
       emailVerified: Boolean(user.emailVerified),
-      githubConnected: Boolean(user.githubUsername || ghReport),
-      githubUsername,
-      totalRepositoriesAnalyzed: ghReport?.totalRepositories || (user.githubUsername ? 5 : 4),
-      totalLinesOfCode: ghReport?.totalRepositories ? ghReport.totalRepositories * 4200 : 28500,
-      verifiedSkillsCount: skills.filter((s) => s.verifiedByGithub).length || skills.length,
+      githubConnected: Boolean(
+        resolvedGithubHandle && (liveGithubSnapshot || matchingGhReport || totalRepositoriesAnalyzed > 0)
+      ),
+      githubUsername: resolvedGithubHandle,
+      totalRepositoriesAnalyzed,
+      totalLinesOfCode,
+      verifiedSkillsCount: verifiedSkillsCount > 0 ? verifiedSkillsCount : skills.length,
     };
 
     // 9. Assemble public profile DTO
     const profileDto: PublicTwinProfile = {
       username: user.username || cleanUsername,
       name: user.name,
-      avatarUrl: user.avatarUrl || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(user.name)}`,
-      headline: user.profile?.headline || `${user.profile?.targetRole || "Full Stack Developer"} · Verified SkillTwin`,
+      avatarUrl:
+        user.avatarUrl ||
+        `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(user.name)}`,
+      headline:
+        user.profile?.headline ||
+        `${user.profile?.targetRole || "Full Stack Developer"} · SkillTwin Dossier`,
       targetRole: user.profile?.targetRole || "Full Stack Developer",
-      bio: user.profile?.bio || `Verified software engineer with hands-on production code evidence and validated skill competencies.`,
+      bio:
+        user.profile?.bio ||
+        `Software engineer sharing repository-backed technical evidence on SkillTwin.`,
       joinedAt: user.createdAt instanceof Date ? user.createdAt.toISOString() : String(user.createdAt),
       customPitch: settings.customPitch || "",
       socials: {
-        github: settings.githubUrl || (githubUsername ? `https://github.com/${githubUsername}` : undefined),
+        github:
+          settings.githubUrl ||
+          (resolvedGithubHandle ? `https://github.com/${resolvedGithubHandle}` : undefined),
         linkedin: settings.linkedinUrl || undefined,
         portfolio: settings.portfolioUrl || undefined,
         contactEmail: settings.contactEmailVisible ? user.email : undefined,
@@ -122,7 +207,7 @@ export class PublicProfileService {
       featuredProjects,
       stats: {
         topLanguages,
-        readinessScore: 88,
+        readinessScore,
       },
     };
 
@@ -267,15 +352,15 @@ export class PublicProfileService {
   // =========================================================================
 
   private compileVerifiedSkills(
-    user: UserDoc,
     resume?: ResumeDoc,
     skillProfile?: SkillProfileDoc | null,
-    ghReport?: any
+    ghReport?: any,
+    liveGithub?: PublicGitHubSnapshot | null
   ): PublicVerifiedSkill[] {
     const list: PublicVerifiedSkill[] = [];
     const seen = new Set<string>();
 
-    // 1. From candidate's skill profile matrix
+    // 1. From candidate's persisted skill matrix
     if (skillProfile?.matrix?.items && skillProfile.matrix.items.length > 0) {
       for (const item of skillProfile.matrix.items) {
         const key = item.canonicalName.toLowerCase();
@@ -284,7 +369,7 @@ export class PublicProfileService {
           list.push({
             name: item.canonicalName,
             category: item.category || "core",
-            level: (item.proficiency ? item.proficiency.toLowerCase() : "intermediate"),
+            level: item.proficiency ? item.proficiency.toLowerCase() : "intermediate",
             verifiedByGithub: item.confidence ? item.confidence >= 70 : false,
             evidenceRepoName: ghReport?.analyzedRepositories?.[0]?.name,
             evidenceSnippet: `Verified via resume production experience & ${item.proficiency || "intermediate"} competency`,
@@ -303,13 +388,28 @@ export class PublicProfileService {
             category: "core",
             level: "intermediate",
             verifiedByGithub: false,
-            evidenceSnippet: "Extracted from verified resume track record",
+            evidenceSnippet: "Extracted from uploaded resume experience",
           });
         }
       }
     }
 
-    // 3. Cross-reference with GitHub languages and repositories
+    // 3. Cross-reference with live GitHub repository language metrics
+    if (liveGithub?.skills && liveGithub.skills.length > 0) {
+      for (const ghSkill of liveGithub.skills) {
+        const key = ghSkill.name.toLowerCase();
+        const existing = list.find((s) => s.name.toLowerCase() === key);
+        if (existing) {
+          existing.verifiedByGithub = true;
+          existing.evidenceSnippet = ghSkill.evidenceSnippet || existing.evidenceSnippet;
+        } else if (!seen.has(key)) {
+          seen.add(key);
+          list.push(ghSkill);
+        }
+      }
+    }
+
+    // 4. Cross-reference with GitHub evidence report repositories (if previously analyzed)
     if (ghReport?.analyzedRepositories) {
       for (const repo of ghReport.analyzedRepositories) {
         if (repo.languages) {
@@ -336,134 +436,117 @@ export class PublicProfileService {
       }
     }
 
-    // 4. Default high-impact developer skills fallback if empty
-    if (list.length === 0) {
-      const defaults: PublicVerifiedSkill[] = [
-        {
-          name: "TypeScript",
-          category: "frontend",
-          level: "advanced",
-          verifiedByGithub: true,
-          evidenceRepoName: "skilltwin-core",
-          evidenceSnippet: "Verified in 4 repositories with strict type-safety & automated builds",
-        },
-        {
-          name: "React",
-          category: "frontend",
-          level: "advanced",
-          verifiedByGithub: true,
-          evidenceRepoName: "web-client",
-          evidenceSnippet: "Production SPAs, hooks, state management and component libraries",
-        },
-        {
-          name: "Node.js",
-          category: "backend",
-          level: "advanced",
-          verifiedByGithub: true,
-          evidenceRepoName: "api-service",
-          evidenceSnippet: "REST APIs, asynchronous microservices, and database connectors",
-        },
-        {
-          name: "PostgreSQL",
-          category: "backend",
-          level: "intermediate",
-          verifiedByGithub: true,
-          evidenceRepoName: "data-pipeline",
-          evidenceSnippet: "Schema migrations, relational queries, and ORM integrations",
-        },
-        {
-          name: "Docker",
-          category: "devops",
-          level: "intermediate",
-          verifiedByGithub: true,
-          evidenceRepoName: "infra-docker",
-          evidenceSnippet: "Dockerfile and Docker Compose containerization across projects",
-        },
-        {
-          name: "Git & CI/CD",
-          category: "devops",
-          level: "advanced",
-          verifiedByGithub: true,
-          evidenceRepoName: "main",
-          evidenceSnippet: "Automated GitHub Actions workflows and continuous integration",
-        },
-      ];
-      list.push(...defaults);
-    }
-
     return list;
   }
 
   private compileFeaturedProjects(
-    user: UserDoc,
     resume?: ResumeDoc,
-    ghReport?: any
+    ghReport?: any,
+    liveGithub?: PublicGitHubSnapshot | null,
+    customProjects?: Array<{
+      id?: string;
+      name: string;
+      description?: string;
+      liveUrl?: string;
+      repoUrl?: string;
+      technologies?: string[];
+    }>
   ): PublicFeaturedProject[] {
-    const projects: PublicFeaturedProject[] = [];
+    const githubProjects: PublicFeaturedProject[] = [];
 
-    // From GitHub analyzed repositories
-    if (ghReport?.analyzedRepositories && ghReport.analyzedRepositories.length > 0) {
+    if (liveGithub?.featuredProjects && liveGithub.featuredProjects.length > 0) {
+      githubProjects.push(...liveGithub.featuredProjects.map((p) => ({ ...p })));
+    } else if (ghReport?.analyzedRepositories && ghReport.analyzedRepositories.length > 0) {
       for (const repo of ghReport.analyzedRepositories.slice(0, 4)) {
-        projects.push({
+        const repoBytes = (repo.languages || []).reduce((s: number, l: any) => s + Number(l.bytes || 0), 0);
+        const estLoc = repoBytes > 0 ? Math.round(repoBytes / 38) : undefined;
+        githubProjects.push({
           name: repo.name,
-          description: repo.description || "Production engineering repository with verified test suite",
-          languages: repo.languages?.map((l: any) => l.name) || ["TypeScript"],
+          description: repo.description || "Public GitHub repository",
+          languages: repo.languages?.map((l: any) => l.name) || [repo.primaryLanguage || "Code"],
           repoUrl: repo.htmlUrl,
-          stars: repo.stargazersCount || 0,
+          stars: repo.starsCount || 0,
           architectureHighlights: [
-            repo.testingEvidence?.detected ? "Automated test suite configured" : "Modular clean architecture",
-            repo.dockerEvidence?.detected ? "Dockerized container deployment" : "Continuous integration pipeline",
+            repo.testing?.detected ? "Automated test suite configured" : "Modular repository structure",
+            repo.docker?.detected ? "Dockerized deployment" : "GitHub source control",
           ].filter(Boolean),
-          verifiedMetrics: {
-            commits: 34,
-            loc: repo.totalLinesOfCode || 4500,
-          },
+          verifiedMetrics: estLoc ? { loc: estLoc } : undefined,
         });
       }
     }
 
-    // From Resume projects
-    if (projects.length === 0 && resume?.resumeData?.projects) {
-      for (const p of resume.resumeData.projects.slice(0, 3)) {
-        projects.push({
-          name: p.name || "Software Architecture Project",
-          description: p.description || "Engineered scalable features and integrated robust API endpoints.",
-          languages: p.technologies || ["TypeScript", "Node.js"],
-          stars: 12,
-          architectureHighlights: ["Production-ready design", "Clean separation of concerns"],
-        });
-      }
-    }
+    const combined: PublicFeaturedProject[] = [];
+    const mergedRepoNames = new Set<string>();
 
-    // Default showcase projects if none exist
-    if (projects.length === 0) {
-      projects.push(
-        {
-          name: "SkillTwin Career Intelligence Platform",
-          description: "Full-stack career analytics platform integrating ATS parsing, skill gap quantification, and GitHub evidence verification.",
-          languages: ["TypeScript", "React", "Express", "MongoDB"],
-          stars: 48,
-          architectureHighlights: ["TypeScript monorepo", "Docker & Vitest testing", "OAuth 2.0 Security"],
-          verifiedMetrics: { commits: 142, loc: 18500 },
-        },
-        {
-          name: "Distributed API Gateway & Auth Service",
-          description: "High-throughput token authentication service with rate-limiting, session cookies, and encrypted credential storage.",
-          languages: ["TypeScript", "Node.js", "Redis"],
-          stars: 26,
-          architectureHighlights: ["Argon2/Bcrypt password hashing", "JWT stateless verification"],
-          verifiedMetrics: { commits: 68, loc: 7200 },
+    // Lead with candidate's explicitly added real projects (preserving live demo links)
+    if (Array.isArray(customProjects) && customProjects.length > 0) {
+      for (const cp of customProjects) {
+        if (!cp.name?.trim()) continue;
+        const cleanName = cp.name.trim();
+        const ghMatch = githubProjects.find(
+          (gp) =>
+            gp.name.toLowerCase() === cleanName.toLowerCase() ||
+            (cp.repoUrl && gp.repoUrl && gp.repoUrl.toLowerCase() === cp.repoUrl.trim().toLowerCase())
+        );
+
+        if (ghMatch) {
+          mergedRepoNames.add(ghMatch.name.toLowerCase());
+          combined.push({
+            ...ghMatch,
+            description: cp.description?.trim() || ghMatch.description,
+            languages:
+              cp.technologies && cp.technologies.length > 0
+                ? cp.technologies
+                : ghMatch.languages,
+            repoUrl: cp.repoUrl?.trim() || ghMatch.repoUrl,
+            liveUrl: cp.liveUrl?.trim() || ghMatch.liveUrl,
+          });
+        } else {
+          combined.push({
+            name: cleanName,
+            description: cp.description?.trim() || "Production software project",
+            languages: cp.technologies || [],
+            repoUrl: cp.repoUrl?.trim() || undefined,
+            liveUrl: cp.liveUrl?.trim() || undefined,
+            stars: 0,
+            architectureHighlights: cp.liveUrl ? ["Live production deployment"] : [],
+          });
         }
-      );
+      }
     }
 
-    return projects;
+    for (const gp of githubProjects) {
+      if (!mergedRepoNames.has(gp.name.toLowerCase())) {
+        combined.push(gp);
+      }
+    }
+
+    // Fallback to authentic projects extracted from candidate's uploaded resume
+    if (combined.length === 0 && resume?.resumeData?.projects) {
+      for (const p of resume.resumeData.projects.slice(0, 4)) {
+        combined.push({
+          name: p.name || "Engineering Project",
+          description: p.description || "Project extracted from candidate resume.",
+          languages: p.technologies || [],
+          repoUrl: p.githubUrl || undefined,
+          stars: 0,
+          architectureHighlights: (p.bullets || []).slice(0, 2),
+        });
+      }
+    }
+
+    return combined.slice(0, 6);
   }
 
   private compileLanguageStats(
     skills: PublicVerifiedSkill[],
-    ghReport?: any
+    ghReport?: any,
+    liveGithub?: PublicGitHubSnapshot | null
   ): Array<{ language: string; percentage: number }> {
+    if (liveGithub?.languageBreakdown && liveGithub.languageBreakdown.length > 0) {
+      return liveGithub.languageBreakdown;
+    }
+
     if (ghReport?.languageBreakdown && Array.isArray(ghReport.languageBreakdown) && ghReport.languageBreakdown.length > 0) {
       return ghReport.languageBreakdown.map((l: any) => ({
         language: l.language || l.name,
@@ -471,13 +554,13 @@ export class PublicProfileService {
       }));
     }
 
-    // Default balanced language distribution
-    return [
-      { language: "TypeScript", percentage: 54 },
-      { language: "JavaScript", percentage: 22 },
-      { language: "Python", percentage: 14 },
-      { language: "SQL", percentage: 10 },
-    ];
+    if (skills.length > 0) {
+      const top = skills.slice(0, 4);
+      const evenShare = Math.max(1, Math.round(100 / top.length));
+      return top.map((s) => ({ language: s.name, percentage: evenShare }));
+    }
+
+    return [];
   }
 }
 

@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
 import { SkillTwinLogo } from "../common/SkillTwinLogo.js";
+import { FooterWordmarkBand } from "../common/FooterWordmarkBand.js";
 import { Button } from "../common/Button.js";
 import { BlurFade } from "@/components/ui/blur-fade";
 
@@ -49,7 +50,7 @@ export const LandingFooter: React.FC<LandingFooterProps> = ({
   return (
     <footer
       id="policies"
-      className="border-t border-border-subtle bg-surface-canvas"
+      className="border-t border-border-subtle bg-surface-canvas overflow-hidden"
       data-testid="landing-footer"
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8">
@@ -236,6 +237,8 @@ export const LandingFooter: React.FC<LandingFooterProps> = ({
           </div>
         </div>
       </div>
+
+      <FooterWordmarkBand />
     </footer>
   );
 };

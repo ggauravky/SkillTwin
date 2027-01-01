@@ -23,11 +23,19 @@ import {
   KeyRound,
   Camera,
   AtSign,
+  Plus,
+  Trash2,
+  FolderGit2,
 } from "lucide-react";
 import { Show, UserButton } from "@clerk/react";
 import { useClerkRuntime } from "../../context/ClerkRuntimeContext.js";
 import { ToastViewport, type ToastItem } from "../common/Toast.js";
-import type { SafeUser, UpdateProfileRequest, UserPublicSettings } from "@skilltwin/contracts";
+import type {
+  CustomProfileProject,
+  SafeUser,
+  UpdateProfileRequest,
+  UserPublicSettings,
+} from "@skilltwin/contracts";
 import {
   getUserProfile,
   updateUserProfile,
@@ -124,6 +132,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [targetRole, setTargetRole] = useState(currentUser?.profile?.targetRole || "Full Stack Developer");
   const [headline, setHeadline] = useState(currentUser?.profile?.headline || "");
   const [bio, setBio] = useState(currentUser?.profile?.bio || "");
+  const [githubUrl, setGithubUrl] = useState(
+    currentUser?.publicSettings?.githubUrl ||
+      (currentUser?.githubUsername ? `https://github.com/${currentUser.githubUsername}` : "")
+  );
+  const [linkedinUrl, setLinkedinUrl] = useState(currentUser?.publicSettings?.linkedinUrl || "");
+  const [portfolioUrl, setPortfolioUrl] = useState(currentUser?.publicSettings?.portfolioUrl || "");
+  const [customPitch, setCustomPitch] = useState(currentUser?.publicSettings?.customPitch || "");
   const [saving, setSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
@@ -175,6 +190,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
+  // Real Projects & Live Links Showcase state
+  const [customProjects, setCustomProjects] = useState<CustomProfileProject[]>(
+    () => currentUser?.publicSettings?.customProjects || []
+  );
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [editingProjectIndex, setEditingProjectIndex] = useState<number | null>(null);
+  const [projName, setProjName] = useState("");
+  const [projLiveUrl, setProjLiveUrl] = useState("");
+  const [projRepoUrl, setProjRepoUrl] = useState("");
+  const [projTechInput, setProjTechInput] = useState("");
+  const [projDescription, setProjDescription] = useState("");
+  const [savingProject, setSavingProject] = useState(false);
+  const [projectError, setProjectError] = useState<string | null>(null);
+
   // Public Digital Twin Visibility Settings (auto-save directly to MongoDB on toggle)
   const [twinUsername, setTwinUsername] = useState(currentUser?.username || "");
   const [isPublic, setIsPublic] = useState<boolean>(currentUser?.publicSettings?.isPublic ?? true);
@@ -190,6 +219,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setTargetRole(user.profile?.targetRole || "Full Stack Developer");
     setHeadline(user.profile?.headline || "");
     setBio(user.profile?.bio || "");
+    setGithubUrl(
+      user.publicSettings?.githubUrl ||
+        (user.githubUsername ? `https://github.com/${user.githubUsername}` : "")
+    );
+    setLinkedinUrl(user.publicSettings?.linkedinUrl || "");
+    setPortfolioUrl(user.publicSettings?.portfolioUrl || "");
+    setCustomPitch(user.publicSettings?.customPitch || "");
+    setCustomProjects(user.publicSettings?.customProjects || []);
     setTwinUsername(user.username || "");
     setDraftHandle(user.username || "");
     const nextFlags: Record<ToggleFieldKey, boolean> = {
@@ -238,7 +275,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   // Lock background page scroll (both <html> and <body>) & close active modal on Escape
   useEffect(() => {
-    const anyModalOpen = editModalOpen || handleModalOpen || shareModalOpen;
+    const anyModalOpen = editModalOpen || handleModalOpen || shareModalOpen || projectModalOpen;
     if (!anyModalOpen || typeof window === "undefined") return;
 
     const html = document.documentElement;
@@ -267,6 +304,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         if (shareModalOpen) {
           setShareModalOpen(false);
         }
+        if (projectModalOpen && !savingProject) {
+          setProjectModalOpen(false);
+          setProjectError(null);
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -277,7 +318,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       body.style.overscrollBehavior = prevBodyOverscroll;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [editModalOpen, handleModalOpen, shareModalOpen, saving, savingHandle]);
+  }, [editModalOpen, handleModalOpen, shareModalOpen, projectModalOpen, saving, savingHandle, savingProject]);
 
   // Debounced availability check ONLY while the Edit Public Handle modal is open
   useEffect(() => {
@@ -337,6 +378,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           setTargetRole(fresh.profile?.targetRole || "Full Stack Developer");
           setHeadline(fresh.profile?.headline || "");
           setBio(fresh.profile?.bio || "");
+          setGithubUrl(
+            fresh.publicSettings?.githubUrl ||
+              (fresh.githubUsername ? `https://github.com/${fresh.githubUsername}` : "")
+          );
+          setLinkedinUrl(fresh.publicSettings?.linkedinUrl || "");
+          setPortfolioUrl(fresh.publicSettings?.portfolioUrl || "");
+          setCustomPitch(fresh.publicSettings?.customPitch || "");
         }
         onUpdateUser(fresh);
       }
@@ -346,6 +394,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         setTargetRole(currentUser.profile?.targetRole || "Full Stack Developer");
         setHeadline(currentUser.profile?.headline || "");
         setBio(currentUser.profile?.bio || "");
+        setGithubUrl(
+          currentUser.publicSettings?.githubUrl ||
+            (currentUser.githubUsername ? `https://github.com/${currentUser.githubUsername}` : "")
+        );
+        setLinkedinUrl(currentUser.publicSettings?.linkedinUrl || "");
+        setPortfolioUrl(currentUser.publicSettings?.portfolioUrl || "");
+        setCustomPitch(currentUser.publicSettings?.customPitch || "");
       }
     } finally {
       setLoadingModalProfile(false);
@@ -365,16 +420,42 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setEditModalOpen(false);
   };
 
+  const normalizeUrl = (raw: string): string => {
+    const trimmed = raw.trim();
+    if (!trimmed) return "";
+    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  };
+
   const handleSaveProfile = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setSaving(true);
     setModalError(null);
     try {
+      const cleanGhInput = githubUrl.trim();
+      const extractedGhHandle = cleanGhInput
+        .replace(/^https?:\/\/(?:www\.)?github\.com\//i, "")
+        .replace(/^@+/, "")
+        .split(/[/?#]/)[0]
+        .trim();
+      const normalizedGhUrl = cleanGhInput
+        ? /^https?:\/\//i.test(cleanGhInput)
+          ? cleanGhInput
+          : `https://github.com/${extractedGhHandle}`
+        : "";
+
       const updates: UpdateProfileRequest = {
         name: name.trim(),
         targetRole: targetRole.trim(),
         headline: headline.trim(),
         bio: bio.trim(),
+        githubUsername: extractedGhHandle || undefined,
+        publicSettings: {
+          ...(currentUser?.publicSettings || {}),
+          githubUrl: normalizedGhUrl,
+          linkedinUrl: normalizeUrl(linkedinUrl),
+          portfolioUrl: normalizeUrl(portfolioUrl),
+          customPitch: customPitch.trim(),
+        },
       };
       const updated = await updateUserProfile(updates);
       onUpdateUser(updated);
@@ -384,6 +465,95 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       setModalError(err.message || "Failed to update profile.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openAddProjectModal = (index: number | null = null) => {
+    setProjectError(null);
+    setEditingProjectIndex(index);
+    if (index !== null && customProjects[index]) {
+      const target = customProjects[index];
+      setProjName(target.name || "");
+      setProjLiveUrl(target.liveUrl || "");
+      setProjRepoUrl(target.repoUrl || "");
+      setProjTechInput((target.technologies || []).join(", "));
+      setProjDescription(target.description || "");
+    } else {
+      setProjName("");
+      setProjLiveUrl("");
+      setProjRepoUrl("");
+      setProjTechInput("");
+      setProjDescription("");
+    }
+    setProjectModalOpen(true);
+  };
+
+  const handleSaveProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = projName.trim();
+    if (!cleanName) {
+      setProjectError("Project name is required.");
+      return;
+    }
+
+    const nextProject: CustomProfileProject = {
+      id:
+        editingProjectIndex !== null && customProjects[editingProjectIndex]?.id
+          ? customProjects[editingProjectIndex].id
+          : `proj-${Date.now()}`,
+      name: cleanName,
+      liveUrl: normalizeUrl(projLiveUrl),
+      repoUrl: normalizeUrl(projRepoUrl),
+      description: projDescription.trim(),
+      technologies: projTechInput
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .slice(0, 12),
+    };
+
+    const nextList =
+      editingProjectIndex !== null
+        ? customProjects.map((p, idx) => (idx === editingProjectIndex ? nextProject : p))
+        : [nextProject, ...customProjects].slice(0, 6);
+
+    setSavingProject(true);
+    setProjectError(null);
+    try {
+      const updated = await updateUserProfile({
+        publicSettings: {
+          ...(currentUser?.publicSettings || {}),
+          customProjects: nextList,
+        },
+      });
+      setCustomProjects(nextList);
+      onUpdateUser(updated);
+      setProjectModalOpen(false);
+      pushToast(editingProjectIndex !== null ? "Project updated" : "Project added", "success");
+    } catch (err: any) {
+      setProjectError(err.message || "Failed to save project.");
+    } finally {
+      setSavingProject(false);
+    }
+  };
+
+  const handleDeleteProject = async (index: number) => {
+    const nextList = customProjects.filter((_, idx) => idx !== index);
+    setSavingProject(true);
+    try {
+      const updated = await updateUserProfile({
+        publicSettings: {
+          ...(currentUser?.publicSettings || {}),
+          customProjects: nextList,
+        },
+      });
+      setCustomProjects(nextList);
+      onUpdateUser(updated);
+      pushToast("Project removed", "success");
+    } catch (err: any) {
+      pushToast(err.message || "Could not remove project", "error");
+    } finally {
+      setSavingProject(false);
     }
   };
 
@@ -716,21 +886,106 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       </div>
 
                       <div>
-                        <label htmlFor="profile-bio-input" className="block text-xs font-semibold text-content-primary mb-1">
-                          Biography
-                        </label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label htmlFor="profile-bio-input" className="block text-xs font-semibold text-content-primary">
+                            Biography
+                          </label>
+                          <span className="text-[11px] font-mono tabular-nums text-content-muted">
+                            {bio.length} / 1000
+                          </span>
+                        </div>
                         <textarea
                           id="profile-bio-input"
-                          rows={3}
+                          rows={4}
+                          maxLength={1000}
                           value={bio}
                           onChange={(e) => {
                             profileEditedRef.current = true;
                             setBio(e.target.value);
                           }}
-                          placeholder="Short overview of your technical background and goals."
+                          placeholder="Summarize your stack, systems you built, and target engineering roles."
                           data-testid="profile-edit-bio-input"
                           className="w-full px-3 py-2 text-sm border border-border-subtle rounded-xl bg-surface-canvas text-content-primary focus:outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15 resize-none leading-relaxed"
                         />
+                      </div>
+
+                      <div className="pt-2 border-t border-border-hairline space-y-3.5">
+                        <div className="text-xs font-medium text-content-muted">
+                          Links &amp; Live Portfolio
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label htmlFor="profile-portfolio-input" className="block text-xs font-semibold text-content-primary mb-1">
+                              Live Portfolio Website
+                            </label>
+                            <input
+                              id="profile-portfolio-input"
+                              type="text"
+                              value={portfolioUrl}
+                              onChange={(e) => {
+                                profileEditedRef.current = true;
+                                setPortfolioUrl(e.target.value);
+                              }}
+                              placeholder="https://yoursite.dev"
+                              data-testid="profile-edit-portfolio-input"
+                              className="w-full px-3 py-2 text-sm border border-border-subtle rounded-xl bg-surface-canvas text-content-primary focus:outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15"
+                            />
+                          </div>
+                          <div>
+                            <label htmlFor="profile-pitch-input" className="block text-xs font-semibold text-content-primary mb-1">
+                              Recruiter Pitch
+                            </label>
+                            <input
+                              id="profile-pitch-input"
+                              type="text"
+                              value={customPitch}
+                              onChange={(e) => {
+                                profileEditedRef.current = true;
+                                setCustomPitch(e.target.value);
+                              }}
+                              placeholder="Open to Full Stack / Backend roles"
+                              data-testid="profile-edit-pitch-input"
+                              className="w-full px-3 py-2 text-sm border border-border-subtle rounded-xl bg-surface-canvas text-content-primary focus:outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label htmlFor="profile-github-input" className="block text-xs font-semibold text-content-primary mb-1">
+                              GitHub Username or URL
+                            </label>
+                            <input
+                              id="profile-github-input"
+                              type="text"
+                              value={githubUrl}
+                              onChange={(e) => {
+                                profileEditedRef.current = true;
+                                setGithubUrl(e.target.value);
+                              }}
+                              placeholder="nikhilxagr or https://github.com/..."
+                              data-testid="profile-edit-github-input"
+                              className="w-full px-3 py-2 text-sm border border-border-subtle rounded-xl bg-surface-canvas text-content-primary focus:outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15"
+                            />
+                          </div>
+                          <div>
+                            <label htmlFor="profile-linkedin-input" className="block text-xs font-semibold text-content-primary mb-1">
+                              LinkedIn URL
+                            </label>
+                            <input
+                              id="profile-linkedin-input"
+                              type="text"
+                              value={linkedinUrl}
+                              onChange={(e) => {
+                                profileEditedRef.current = true;
+                                setLinkedinUrl(e.target.value);
+                              }}
+                              placeholder="https://linkedin.com/in/..."
+                              data-testid="profile-edit-linkedin-input"
+                              className="w-full px-3 py-2 text-sm border border-border-subtle rounded-xl bg-surface-canvas text-content-primary focus:outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15"
+                            />
+                          </div>
+                        </div>
                       </div>
 
                       <div className="pt-2 flex items-center justify-end gap-2">
@@ -862,7 +1117,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       </div>
 
                       <div className="p-3 rounded-xl border border-border-subtle bg-surface-subtle/60">
-                        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-content-muted mb-1">
+                        <div className="text-xs font-medium text-content-muted mb-1">
                           Preview URL
                         </div>
                         <div className="text-xs font-mono text-content-primary break-all">
@@ -1001,6 +1256,177 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </motion.div>
               )}
             </AnimatePresence>
+
+            {/* Add / Edit Real Project Modal */}
+            <AnimatePresence>
+              {projectModalOpen && (
+                <motion.div
+                  key="project-modal-backdrop"
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
+                  data-testid="project-modal"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
+                  onMouseDown={(e) => {
+                    if (e.target === e.currentTarget && !savingProject) {
+                      setProjectModalOpen(false);
+                    }
+                  }}
+                >
+                  <motion.div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="project-modal-title"
+                    initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.97, y: 10 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98, y: 8 }}
+                    transition={{ duration: shouldReduceMotion ? 0 : 0.2, ease: [0.25, 1, 0.5, 1] }}
+                    className="w-full max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain bg-surface-canvas border border-border-subtle rounded-2xl shadow-[0_24px_64px_-16px_rgba(0,0,0,0.35)] p-5 space-y-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 id="project-modal-title" className="text-base font-semibold text-content-primary">
+                          {editingProjectIndex !== null ? "Edit Project" : "Add Live Project"}
+                        </h3>
+                        <p className="text-xs text-content-muted mt-0.5">
+                          Attach your deployed URL and repository so visitors can launch your live work.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => !savingProject && setProjectModalOpen(false)}
+                        className="h-8 w-8 rounded-full inline-flex items-center justify-center text-content-muted hover:text-content-primary hover:bg-surface-subtle transition-colors"
+                        aria-label="Close modal"
+                      >
+                        <X size={16} strokeWidth={1.5} />
+                      </button>
+                    </div>
+
+                    {projectError && (
+                      <div className="rounded-xl px-3.5 py-2.5 text-xs border border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                        {projectError}
+                      </div>
+                    )}
+
+                    <form onSubmit={handleSaveProject} className="space-y-3.5">
+                      <div>
+                        <label htmlFor="project-name-input" className="block text-xs font-semibold text-content-primary mb-1">
+                          Project Name
+                        </label>
+                        <input
+                          id="project-name-input"
+                          type="text"
+                          required
+                          maxLength={80}
+                          value={projName}
+                          onChange={(e) => setProjName(e.target.value)}
+                          placeholder="SkillTwin ATS Engine"
+                          data-testid="project-name-input"
+                          className="w-full px-3 py-2 text-sm border border-border-subtle rounded-xl bg-surface-canvas text-content-primary focus:outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label htmlFor="project-live-url-input" className="block text-xs font-semibold text-content-primary mb-1">
+                            Live Demo / Website URL
+                          </label>
+                          <input
+                            id="project-live-url-input"
+                            type="text"
+                            value={projLiveUrl}
+                            onChange={(e) => setProjLiveUrl(e.target.value)}
+                            placeholder="https://myproject.vercel.app"
+                            data-testid="project-live-url-input"
+                            className="w-full px-3 py-2 text-sm border border-border-subtle rounded-xl bg-surface-canvas text-content-primary focus:outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="project-repo-url-input" className="block text-xs font-semibold text-content-primary mb-1">
+                            GitHub Repository URL
+                          </label>
+                          <input
+                            id="project-repo-url-input"
+                            type="text"
+                            value={projRepoUrl}
+                            onChange={(e) => setProjRepoUrl(e.target.value)}
+                            placeholder="https://github.com/user/repo"
+                            data-testid="project-repo-url-input"
+                            className="w-full px-3 py-2 text-sm border border-border-subtle rounded-xl bg-surface-canvas text-content-primary focus:outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="project-tech-input" className="block text-xs font-semibold text-content-primary mb-1">
+                          Technologies Used (comma-separated)
+                        </label>
+                        <input
+                          id="project-tech-input"
+                          type="text"
+                          value={projTechInput}
+                          onChange={(e) => setProjTechInput(e.target.value)}
+                          placeholder="React, TypeScript, Node.js, Redis"
+                          data-testid="project-tech-input"
+                          className="w-full px-3 py-2 text-sm border border-border-subtle rounded-xl bg-surface-canvas text-content-primary focus:outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label htmlFor="project-desc-input" className="block text-xs font-semibold text-content-primary">
+                            Description
+                          </label>
+                          <span className="text-[11px] font-mono tabular-nums text-content-muted">
+                            {projDescription.length} / 400
+                          </span>
+                        </div>
+                        <textarea
+                          id="project-desc-input"
+                          rows={3}
+                          maxLength={400}
+                          value={projDescription}
+                          onChange={(e) => setProjDescription(e.target.value)}
+                          placeholder="Briefly describe what this project does and the architecture behind it."
+                          data-testid="project-desc-input"
+                          className="w-full px-3 py-2 text-sm border border-border-subtle rounded-xl bg-surface-canvas text-content-primary focus:outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15 resize-none leading-relaxed"
+                        />
+                      </div>
+
+                      <div className="pt-2 flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setProjectModalOpen(false)}
+                          disabled={savingProject}
+                          className="px-4 py-2 rounded-xl border border-border-subtle bg-surface-canvas hover:bg-surface-muted text-xs font-medium text-content-primary transition-colors"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingProject}
+                          data-testid="save-project-btn"
+                          className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
+                        >
+                          {savingProject ? (
+                            <>
+                              <RefreshCw size={13} strokeWidth={1.5} className="animate-spin" />
+                              <span>Saving...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Save size={13} strokeWidth={1.5} />
+                              <span>{editingProjectIndex !== null ? "Update Project" : "Add Project"}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </form>
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </>,
           document.body
         )
@@ -1066,7 +1492,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           <div className="mt-5 pt-5 border-t border-border-hairline grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-content-muted mb-1">
+              <div className="text-xs font-medium text-content-muted mb-1">
                 Professional Headline
               </div>
               <p className="text-sm font-medium text-content-primary" data-testid="profile-headline-display">
@@ -1074,7 +1500,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </p>
             </div>
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-content-muted mb-1">
+              <div className="text-xs font-medium text-content-muted mb-1">
                 Bio
               </div>
               <p className="text-sm text-content-secondary leading-relaxed" data-testid="profile-bio-display">
@@ -1084,6 +1510,196 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </p>
             </div>
           </div>
+
+          <div className="mt-4 pt-4 border-t border-border-hairline flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {portfolioUrl ? (
+                <a
+                  href={normalizeUrl(portfolioUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-testid="profile-portfolio-link-display"
+                  className="inline-flex h-8 items-center gap-1.5 px-3 rounded-lg border border-border-active-soft bg-brand-light text-brand-blue text-xs font-medium hover:bg-brand-blue hover:text-white transition-colors"
+                >
+                  <Globe size={14} strokeWidth={1.5} />
+                  <span>Live Portfolio</span>
+                  <ExternalLink size={12} strokeWidth={1.5} />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenEditModal}
+                  className="inline-flex h-8 items-center gap-1.5 px-3 rounded-lg border border-dashed border-border-subtle text-xs text-content-muted hover:text-content-primary hover:border-border-strong transition-colors"
+                >
+                  <Globe size={14} strokeWidth={1.5} />
+                  <span>Add live portfolio website</span>
+                </button>
+              )}
+
+              {githubUrl && (
+                <a
+                  href={normalizeUrl(githubUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-8 items-center gap-1.5 px-3 rounded-lg border border-border-subtle bg-surface-subtle text-xs font-medium text-content-primary hover:border-border-strong transition-colors"
+                >
+                  <Code2 size={14} strokeWidth={1.5} className="text-content-secondary" />
+                  <span>GitHub</span>
+                  <ExternalLink size={12} strokeWidth={1.5} className="text-content-muted" />
+                </a>
+              )}
+
+              {linkedinUrl && (
+                <a
+                  href={normalizeUrl(linkedinUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-8 items-center gap-1.5 px-3 rounded-lg border border-border-subtle bg-surface-subtle text-xs font-medium text-content-primary hover:border-border-strong transition-colors"
+                >
+                  <span>LinkedIn</span>
+                  <ExternalLink size={12} strokeWidth={1.5} className="text-content-muted" />
+                </a>
+              )}
+
+              {customPitch && (
+                <span className="text-xs text-content-secondary px-2.5 py-1 rounded-lg bg-surface-subtle border border-border-hairline max-w-md truncate">
+                  {customPitch}
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleOpenEditModal}
+              className="text-xs font-medium text-brand-blue hover:underline shrink-0"
+            >
+              Edit bio &amp; links
+            </button>
+          </div>
+        </section>
+
+        {/* Real Projects & Live Links */}
+        <section
+          className="bg-surface-canvas border border-border-subtle rounded-2xl p-5 sm:p-6 shadow-[var(--shadow-sm)]"
+          data-testid="profile-projects-card"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border-hairline">
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-semibold text-content-primary flex items-center gap-2">
+                <FolderGit2 size={18} strokeWidth={1.5} className="text-brand-blue shrink-0" />
+                <span>Real Projects &amp; Live Links</span>
+              </h2>
+              <p className="text-xs sm:text-sm text-content-muted mt-1 leading-relaxed">
+                Add deployed projects and live URLs to showcase alongside your GitHub repositories on your public dossier.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openAddProjectModal(null)}
+              data-testid="add-project-btn"
+              className="self-start sm:self-auto inline-flex h-9 items-center gap-1.5 px-3.5 rounded-xl bg-brand-blue hover:bg-brand-blue/90 text-white text-xs font-medium transition-colors shrink-0"
+            >
+              <Plus size={15} strokeWidth={1.5} />
+              <span>Add Project</span>
+            </button>
+          </div>
+
+          {customProjects.length === 0 ? (
+            <div className="mt-4 rounded-xl border border-dashed border-border-subtle bg-surface-subtle/40 px-4 py-6 text-center">
+              <p className="text-xs sm:text-sm text-content-secondary">
+                No custom live projects added yet. Add a project with a live link so recruiters can launch your deployed work.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {customProjects.map((project, idx) => (
+                <div
+                  key={project.id || `${project.name}-${idx}`}
+                  data-testid={`profile-project-card-${idx}`}
+                  className="rounded-xl border border-border-subtle bg-surface-subtle/40 p-4 flex flex-col justify-between gap-3 hover:border-border-strong transition-colors"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-content-primary">
+                        {project.name}
+                      </h3>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openAddProjectModal(idx)}
+                          aria-label={`Edit ${project.name}`}
+                          data-testid={`edit-project-btn-${idx}`}
+                          className="p-1.5 rounded-lg text-content-muted hover:text-content-primary hover:bg-surface-canvas transition-colors"
+                        >
+                          <Edit3 size={14} strokeWidth={1.5} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteProject(idx)}
+                          disabled={savingProject}
+                          aria-label={`Delete ${project.name}`}
+                          data-testid={`delete-project-btn-${idx}`}
+                          className="p-1.5 rounded-lg text-content-muted hover:text-status-danger hover:bg-surface-canvas transition-colors disabled:opacity-50"
+                        >
+                          <Trash2 size={14} strokeWidth={1.5} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {project.description && (
+                      <p className="text-xs text-content-secondary leading-relaxed mt-1.5">
+                        {project.description}
+                      </p>
+                    )}
+
+                    {project.technologies && project.technologies.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mt-3">
+                        {project.technologies.map((tech, tIdx) => (
+                          <span
+                            key={tIdx}
+                            className="px-2 py-0.5 rounded text-[11px] font-medium bg-surface-canvas border border-border-subtle text-content-secondary"
+                          >
+                            {tech}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {(project.liveUrl || project.repoUrl) && (
+                    <div className="pt-2.5 border-t border-border-hairline flex flex-wrap items-center gap-3">
+                      {project.liveUrl && (
+                        <a
+                          href={project.liveUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          data-testid={`profile-project-live-${idx}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-brand-blue hover:underline"
+                        >
+                          <Globe size={13} strokeWidth={1.5} />
+                          <span>Live Site</span>
+                          <ExternalLink size={11} strokeWidth={1.5} />
+                        </a>
+                      )}
+                      {project.repoUrl && (
+                        <a
+                          href={project.repoUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          data-testid={`profile-project-repo-${idx}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-content-secondary hover:text-content-primary hover:underline"
+                        >
+                          <Code2 size={13} strokeWidth={1.5} />
+                          <span>GitHub</span>
+                          <ExternalLink size={11} strokeWidth={1.5} />
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Public Verified Twin Dossier */}
@@ -1159,7 +1775,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           {/* Compact Centered Public Handle & Personalized URL Section */}
           <div className="py-5 flex flex-col items-center text-center">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-content-muted mb-2.5">
+            <div className="text-xs font-medium text-content-muted mb-2.5">
               Public Handle &amp; Personalized URL
             </div>
             <div className="inline-flex flex-wrap items-center justify-center gap-2.5 px-2.5 py-2 pl-4 rounded-full border border-border-subtle bg-surface-subtle/75 shadow-[var(--shadow-sm)] max-w-full">
@@ -1183,7 +1799,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           {/* Horizontal divider separating Public Handle from Visibility Toggles */}
           <div className="border-t border-border-hairline pt-5">
             <div className="flex items-center justify-between mb-3">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-content-muted">
+              <div className="text-xs font-medium text-content-muted">
                 Visibility &amp; Recruiter Access
               </div>
               {savingToggleKey && (

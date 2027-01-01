@@ -36,14 +36,19 @@ publicRouter.get("/twin/:username", publicRateLimiter, async (req: Request, res:
   try {
     const cleanUsername = publicProfileService.normalizeUsername(rawUsername);
     const cacheKey = `public:twin:${cleanUsername}`;
-    const cached = await cacheService.getJson<any>(cacheKey);
-    if (cached) {
-      res.setHeader("X-Cache", "HIT");
-      res.status(200).json({
-        success: true,
-        profile: cached,
-      });
-      return;
+    const forceRefresh = req.query.refresh === "1";
+
+    if (!forceRefresh) {
+      const cached = await cacheService.getJson<any>(cacheKey);
+      if (cached) {
+        res.setHeader("X-Cache", "HIT");
+        res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+        res.status(200).json({
+          success: true,
+          profile: cached,
+        });
+        return;
+      }
     }
 
     const profile = await publicProfileService.getPublicProfileByUsername(rawUsername);
@@ -55,8 +60,9 @@ publicRouter.get("/twin/:username", publicRateLimiter, async (req: Request, res:
       return;
     }
 
-    await cacheService.setJson(cacheKey, profile, 180);
+    await cacheService.setJson(cacheKey, profile, 900);
     res.setHeader("X-Cache", "MISS");
+    res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     res.status(200).json({
       success: true,
       profile,

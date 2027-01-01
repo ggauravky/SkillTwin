@@ -473,6 +473,9 @@ export const App: React.FC = () => {
         if (cancelled) return;
         if (user) {
           setCurrentUser(user);
+          if (user.githubUsername) {
+            setGithubUsername((prev) => prev || user.githubUsername || "");
+          }
           // Only show the full dashboard skeleton on a fresh sign-in without a cached session;
           // browser refreshes reuse the cached snapshot and sync artifacts silently via AJAX.
           const hasCachedSession = Boolean(

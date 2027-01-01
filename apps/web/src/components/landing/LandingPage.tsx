@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Button } from "../common/Button.js";
 import { SkillTwinLogo } from "../common/SkillTwinLogo.js";
+import { FooterWordmarkBand } from "../common/FooterWordmarkBand.js";
 import { LandingNavbar } from "./LandingNavbar.js";
 
 interface LandingPageProps {
@@ -1748,18 +1749,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
         </section>
       </main>
 
-      {/* Minimal Structured Footer with Policies */}
-      <footer id="policies" className="border-t border-border-subtle bg-surface-canvas" data-testid="landing-footer">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
-          <div className="sm:col-span-2 lg:col-span-5 space-y-3.5">
+      {/* Clarifying Structured Footer with Oversized Brand Fade */}
+      <footer id="policies" className="border-t border-border-subtle bg-surface-canvas overflow-hidden" data-testid="landing-footer">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-10 sm:pt-14 sm:pb-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
+          <div className="sm:col-span-2 lg:col-span-5 space-y-4">
             <SkillTwinLogo size="md" />
             <p className="text-sm text-content-secondary leading-relaxed max-w-sm">
-              Evidence-based skill matrices, job and gap analysis, in-browser Virtual &amp; LaTeX Studio, and ATS PDF compilation.
+              Compares resume claims against real code proof, unit tests, and GitHub repositories—with deterministic readiness scoring and single-page ATS LaTeX exports.
             </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-content-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-status-success" />
+                Zero invented metrics
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-brand-blue" />
+                Private by default
+              </span>
+            </div>
             <div className="pt-1">
               <a
                 href="mailto:support@skilltwin.dev"
-                className="inline-flex items-center px-3 py-1.5 rounded-full border border-border-subtle bg-surface-subtle text-xs font-mono text-content-secondary hover:text-content-primary hover:border-border-strong transition-colors"
+                className="inline-flex items-center px-3 py-1.5 rounded-full border border-border-subtle bg-surface-subtle text-xs font-mono text-content-secondary hover:text-content-primary hover:border-border-strong transition-colors duration-200"
               >
                 support@skilltwin.dev
               </a>
@@ -1770,22 +1781,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
             <h3 className="text-xs font-mono font-medium text-content-muted">Platform</h3>
             <ul className="space-y-2.5 text-sm text-content-secondary">
               <li>
-                <button type="button" onClick={() => scrollToSection("how-it-works")} className="hover:text-content-primary transition-colors">
+                <button type="button" onClick={() => scrollToSection("how-it-works")} className="hover:text-content-primary transition-colors duration-200">
                   How it works
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => scrollToSection("capabilities")} className="hover:text-content-primary transition-colors">
+                <button type="button" onClick={() => scrollToSection("capabilities")} className="hover:text-content-primary transition-colors duration-200">
                   Capabilities
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => scrollToSection("verification-model")} className="hover:text-content-primary transition-colors">
-                  Verification
+                <button type="button" onClick={() => scrollToSection("verification-model")} className="hover:text-content-primary transition-colors duration-200">
+                  Verification Model
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => scrollToSection("faq")} className="hover:text-content-primary transition-colors">
+                <button type="button" onClick={() => scrollToSection("faq")} className="hover:text-content-primary transition-colors duration-200">
                   FAQ
                 </button>
               </li>
@@ -1796,22 +1807,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
             <h3 className="text-xs font-mono font-medium text-content-muted">Workspace</h3>
             <ul className="space-y-2.5 text-sm text-content-secondary">
               <li>
-                <button type="button" onClick={onEnterApp} className="hover:text-content-primary transition-colors">
+                <button type="button" onClick={onEnterApp} className="hover:text-content-primary transition-colors duration-200">
                   Skill Matrix
                 </button>
               </li>
               <li>
-                <button type="button" onClick={onEnterApp} className="hover:text-content-primary transition-colors">
+                <button type="button" onClick={onEnterApp} className="hover:text-content-primary transition-colors duration-200">
                   Visual &amp; LaTeX Studio
                 </button>
               </li>
               <li>
-                <button type="button" onClick={onEnterApp} className="hover:text-content-primary transition-colors">
+                <button type="button" onClick={onEnterApp} className="hover:text-content-primary transition-colors duration-200">
                   GitHub Evidence
                 </button>
               </li>
               <li>
-                <button type="button" onClick={onEnterApp} className="hover:text-content-primary transition-colors">
+                <button type="button" onClick={onEnterApp} className="hover:text-content-primary transition-colors duration-200">
                   Public Twin Dossier
                 </button>
               </li>
@@ -1819,13 +1830,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
           </div>
 
           <div className="lg:col-span-3 space-y-3">
-            <h3 className="text-xs font-mono font-medium text-content-muted">Legal &amp; Policies</h3>
+            <h3 className="text-xs font-mono font-medium text-content-muted">Legal &amp; Transparency</h3>
             <ul className="space-y-2.5 text-sm text-content-secondary">
               <li>
                 <button
                   type="button"
                   onClick={() => openPolicy("privacy")}
-                  className="hover:text-content-primary transition-colors"
+                  className="hover:text-content-primary transition-colors duration-200"
                   data-testid="footer-privacy-link"
                 >
                   Privacy Policy
@@ -1835,7 +1846,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
                 <button
                   type="button"
                   onClick={() => openPolicy("terms")}
-                  className="hover:text-content-primary transition-colors"
+                  className="hover:text-content-primary transition-colors duration-200"
                   data-testid="footer-terms-link"
                 >
                   Terms of Service
@@ -1845,7 +1856,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
                 <button
                   type="button"
                   onClick={() => openPolicy("cookies")}
-                  className="hover:text-content-primary transition-colors"
+                  className="hover:text-content-primary transition-colors duration-200"
                   data-testid="footer-cookies-link"
                 >
                   Cookie &amp; Session Policy
@@ -1855,7 +1866,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
                 <button
                   type="button"
                   onClick={() => openPolicy("ai_policy")}
-                  className="hover:text-content-primary transition-colors"
+                  className="hover:text-content-primary transition-colors duration-200"
                   data-testid="footer-ai-policy-link"
                 >
                   AI &amp; Evidence Transparency
@@ -1866,32 +1877,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onNavigate
         </div>
 
         <div className="border-t border-border-subtle">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col-reverse sm:flex-row items-center justify-between gap-3 text-xs text-content-muted">
-            <span>© 2026 SkillTwin. All rights reserved.</span>
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col-reverse sm:flex-row items-center justify-between gap-3 text-xs text-content-muted">
+            <span>© 2026 SkillTwin · Metrics traced strictly to source resumes and GitHub repositories</span>
             <div className="flex items-center justify-center gap-x-4 gap-y-2 flex-wrap">
-              <button type="button" onClick={() => openPolicy("privacy")} className="hover:text-content-primary transition-colors">
+              <button type="button" onClick={() => openPolicy("privacy")} className="hover:text-content-primary transition-colors duration-200">
                 Privacy
               </button>
-              <button type="button" onClick={() => openPolicy("terms")} className="hover:text-content-primary transition-colors">
+              <button type="button" onClick={() => openPolicy("terms")} className="hover:text-content-primary transition-colors duration-200">
                 Terms
               </button>
-              <button type="button" onClick={() => openPolicy("cookies")} className="hover:text-content-primary transition-colors">
+              <button type="button" onClick={() => openPolicy("cookies")} className="hover:text-content-primary transition-colors duration-200">
                 Cookies
               </button>
-              <button type="button" onClick={() => openPolicy("ai_policy")} className="hover:text-content-primary transition-colors">
+              <button type="button" onClick={() => openPolicy("ai_policy")} className="hover:text-content-primary transition-colors duration-200">
                 AI Transparency
               </button>
               <span className="hidden sm:inline text-border-strong" aria-hidden="true">|</span>
               <button
                 type="button"
                 onClick={() => scrollToSection("top")}
-                className="font-mono text-content-secondary hover:text-content-primary transition-colors"
+                className="font-mono text-content-secondary hover:text-content-primary transition-colors duration-200"
               >
                 Top ↑
               </button>
             </div>
           </div>
         </div>
+
+        <FooterWordmarkBand />
       </footer>
     </div>
   );

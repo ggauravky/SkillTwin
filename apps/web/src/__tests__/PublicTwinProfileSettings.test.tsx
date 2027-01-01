@@ -319,4 +319,95 @@ describe("Phase 4: Public Verified Twin Profile Settings in ProfileView", () => 
       );
     });
   });
+
+  it("allows editing bio and live portfolio website, and adding a real project with live URL", async () => {
+    vi.spyOn(clientModule, "getUserProfile").mockResolvedValue(mockUser);
+    const updateUserProfileSpy = vi
+      .spyOn(clientModule, "updateUserProfile")
+      .mockImplementation(async (updates: any) => ({
+        ...mockUser,
+        profile: {
+          ...mockUser.profile,
+          bio: updates.bio ?? mockUser.profile?.bio,
+        },
+        publicSettings: {
+          ...mockUser.publicSettings,
+          ...(updates.publicSettings || {}),
+        },
+      }));
+    const onUpdateUserMock = vi.fn();
+
+    render(
+      <ProfileView
+        currentUser={mockUser}
+        onUpdateUser={onUpdateUserMock}
+        onNavigate={vi.fn()}
+      />
+    );
+
+    // 1. Edit bio + portfolio URL via modal
+    fireEvent.click(screen.getByTestId("edit-profile-btn"));
+    await waitFor(() => expect(screen.getByTestId("edit-profile-modal")).toBeDefined());
+
+    fireEvent.change(screen.getByTestId("profile-edit-bio-input"), {
+      target: { value: "Systems engineer focused on Redis, TypeScript, and resilient APIs." },
+    });
+    fireEvent.change(screen.getByTestId("profile-edit-portfolio-input"), {
+      target: { value: "alexdev.vercel.app" },
+    });
+    fireEvent.click(screen.getByTestId("save-profile-btn"));
+
+    await waitFor(() => {
+      expect(updateUserProfileSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bio: "Systems engineer focused on Redis, TypeScript, and resilient APIs.",
+          publicSettings: expect.objectContaining({
+            portfolioUrl: "https://alexdev.vercel.app",
+          }),
+        })
+      );
+    });
+
+    // 2. Add real project with live URL
+    fireEvent.click(screen.getByTestId("add-project-btn"));
+    await waitFor(() => expect(screen.getByTestId("project-modal")).toBeDefined());
+
+    fireEvent.change(screen.getByTestId("project-name-input"), {
+      target: { value: "PulseMetrics" },
+    });
+    fireEvent.change(screen.getByTestId("project-live-url-input"), {
+      target: { value: "pulsemetrics.dev" },
+    });
+    fireEvent.change(screen.getByTestId("project-repo-url-input"), {
+      target: { value: "https://github.com/alexdev/pulsemetrics" },
+    });
+    fireEvent.change(screen.getByTestId("project-tech-input"), {
+      target: { value: "TypeScript, React, Redis" },
+    });
+    fireEvent.change(screen.getByTestId("project-desc-input"), {
+      target: { value: "Real-time latency telemetry dashboard." },
+    });
+    fireEvent.click(screen.getByTestId("save-project-btn"));
+
+    await waitFor(() => {
+      expect(updateUserProfileSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          publicSettings: expect.objectContaining({
+            customProjects: expect.arrayContaining([
+              expect.objectContaining({
+                name: "PulseMetrics",
+                liveUrl: "https://pulsemetrics.dev",
+                repoUrl: "https://github.com/alexdev/pulsemetrics",
+                technologies: ["TypeScript", "React", "Redis"],
+              }),
+            ]),
+          }),
+        })
+      );
+      expect(screen.getByTestId("profile-project-card-0")).toBeDefined();
+      expect(screen.getByTestId("profile-project-live-0").getAttribute("href")).toBe(
+        "https://pulsemetrics.dev"
+      );
+    });
+  });
 });

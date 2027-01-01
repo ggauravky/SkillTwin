@@ -13,6 +13,7 @@ import type {
   LatexTemplateId,
   ProjectBlueprint,
   ProjectRecommendationReport,
+  PublicTwinProfile,
   ResumeExtraction,
   ResumeOptimizationReport,
   SafeUser,
@@ -32,10 +33,12 @@ export interface SavedLatexEditorState {
 // artifacts immediately while background Redis/Mongo rehydration runs in `App.tsx`.
 export const WORKSPACE_CACHE_KEY = "skilltwin_workspace_cache_v1";
 export const GITHUB_CONTRIB_CACHE_KEY = "skilltwin_github_contrib_cache_v1";
+export const PUBLIC_TWIN_CACHE_KEY = "skilltwin_public_twin_cache_v1";
 const WORKSPACE_CACHE_VERSION = 1;
 const MAX_CACHE_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const GITHUB_CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000; // 6 hours max stale window
 export const GITHUB_CACHE_FRESH_MS = 2 * 60 * 1000; // Background AJAX refresh if older than 2 min
+const PUBLIC_TWIN_CACHE_MAX_AGE_MS = 15 * 60 * 1000; // 15 min matching API Redis TTL
 
 export interface WorkspaceSnapshot {
   version: number;
@@ -117,6 +120,53 @@ export function saveGithubContribCache(summary: GitHubContributionSummary): void
   }
 }
 
+interface CachedPublicTwinEntry {
+  profile: PublicTwinProfile;
+  cachedAt: number;
+}
+
+export function loadPublicTwinCache(username: string): PublicTwinProfile | null {
+  const clean = (username || "").trim().replace(/^@+/, "").toLowerCase();
+  if (!clean || typeof window === "undefined") return null;
+
+  try {
+    const raw = window.localStorage.getItem(PUBLIC_TWIN_CACHE_KEY);
+    if (!raw) return null;
+    const store = JSON.parse(raw) as Record<string, CachedPublicTwinEntry>;
+    const entry = store?.[clean];
+    if (!entry?.profile || typeof entry.cachedAt !== "number") return null;
+
+    if (Date.now() - entry.cachedAt > PUBLIC_TWIN_CACHE_MAX_AGE_MS) {
+      delete store[clean];
+      window.localStorage.setItem(PUBLIC_TWIN_CACHE_KEY, JSON.stringify(store));
+      return null;
+    }
+    return entry.profile;
+  } catch {
+    return null;
+  }
+}
+
+export function savePublicTwinCache(profile: PublicTwinProfile): void {
+  const clean = (profile?.username || "").trim().replace(/^@+/, "").toLowerCase();
+  if (!clean || typeof window === "undefined") return;
+
+  try {
+    const raw = window.localStorage.getItem(PUBLIC_TWIN_CACHE_KEY);
+    const store: Record<string, CachedPublicTwinEntry> = raw ? JSON.parse(raw) : {};
+    store[clean] = {
+      profile,
+      cachedAt: Date.now(),
+    };
+
+    const entries = Object.entries(store).sort((a, b) => b[1].cachedAt - a[1].cachedAt);
+    const trimmed = Object.fromEntries(entries.slice(0, 8));
+    window.localStorage.setItem(PUBLIC_TWIN_CACHE_KEY, JSON.stringify(trimmed));
+  } catch {
+    // Ignore storage quota restrictions
+  }
+}
+
 export function loadWorkspaceSnapshot(): WorkspaceSnapshot | null {
   if (typeof window === "undefined") return null;
   try {
@@ -159,6 +209,7 @@ export function clearWorkspaceSnapshot(): void {
   try {
     window.localStorage.removeItem(WORKSPACE_CACHE_KEY);
     window.localStorage.removeItem(GITHUB_CONTRIB_CACHE_KEY);
+    window.localStorage.removeItem(PUBLIC_TWIN_CACHE_KEY);
   } catch {
     // Ignore storage restrictions
   }

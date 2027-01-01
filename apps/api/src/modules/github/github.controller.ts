@@ -6,6 +6,7 @@ import {
   type AnalyzedRepository,
 } from "@skilltwin/contracts";
 import { githubService } from "./github.service.js";
+import { cacheService } from "../cache/redis-cache.service.js";
 import { demoGithubSync, githubStatus } from "../../github.js";
 
 export const githubRouter = Router();
@@ -84,6 +85,8 @@ githubRouter.post("/connect", async (req: Request, res: Response) => {
       resume,
       matrix,
     });
+
+    await cacheService.delByPrefix("public:twin:");
 
     res.status(200).json({
       status: "success",

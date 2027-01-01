@@ -5,6 +5,17 @@ import { z } from "zod";
 
 export const usernameRegex = /^[a-zA-Z0-9_-]{3,30}$/;
 
+export const customProfileProjectSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().trim().min(1, "Project name is required").max(100),
+  description: z.string().trim().max(400).optional().default(""),
+  liveUrl: z.string().trim().max(300).optional().default(""),
+  repoUrl: z.string().trim().max(300).optional().default(""),
+  technologies: z.array(z.string().trim().min(1)).max(12).optional().default([]),
+});
+
+export type CustomProfileProject = z.infer<typeof customProfileProjectSchema>;
+
 export const publicSettingsSchema = z.object({
   username: z
     .string()
@@ -23,6 +34,7 @@ export const publicSettingsSchema = z.object({
   linkedinUrl: z.string().max(255).optional().default(""),
   githubUrl: z.string().max(255).optional().default(""),
   portfolioUrl: z.string().max(255).optional().default(""),
+  customProjects: z.array(customProfileProjectSchema).max(6).optional(),
 });
 
 export type UserPublicSettings = z.infer<typeof publicSettingsSchema>;
@@ -65,6 +77,7 @@ export const publicFeaturedProjectSchema = z.object({
   description: z.string(),
   languages: z.array(z.string()).default([]),
   repoUrl: z.string().optional(),
+  liveUrl: z.string().optional(),
   stars: z.number().optional().default(0),
   architectureHighlights: z.array(z.string()).optional().default([]),
   verifiedMetrics: z

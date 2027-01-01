@@ -21,6 +21,7 @@ export const safeUserSchema = z.object({
   emailVerified: z.boolean(),
   emailVerifiedAt: z.string().nullable().optional(),
   avatarUrl: z.string().optional().default(""),
+  githubUsername: z.string().optional(),
   profile: userProfileSchema,
   publicSettings: publicSettingsSchema.optional(),
   createdAt: z.string(),
@@ -48,6 +49,7 @@ export const updateProfileRequestSchema = z.object({
   targetRole: z.string().max(100).optional(),
   bio: z.string().max(1000).optional(),
   avatarUrl: z.string().optional(),
+  githubUsername: z.string().max(60).optional(),
   publicSettings: publicSettingsSchema.partial().optional(),
 });
 
