@@ -1,6 +1,6 @@
 # UI Design System, Theming & Polish Guide
 
-Essential context for making UI updates on `feat/ui-updates`. Source files: `apps/web/src/styles/globals.css`, `apps/web/tailwind.config.js`, and `apps/web/index.html`.
+Essential context for UI updates on `main` (commit `07ab957`). Source files: `apps/web/src/styles/globals.css`, `apps/web/tailwind.config.js`, and `apps/web/index.html`.
 
 ---
 
@@ -9,7 +9,10 @@ Essential context for making UI updates on `feat/ui-updates`. Source files: `app
 - **Tailwind dark mode config**: `darkMode: ["class", '[data-theme="dark"]']`.
 - **Single brand accent**: Cobalt (`#2563eb` light / `#3b82f6` dark).
 - **Fonts**: `Inter` (`400–800`) and `JetBrains Mono` (`400–600`), loaded from Google Fonts in `globals.css`.
-- **Theme switch transition**: Uses the View Transitions API radial clip-path (`theme-circle-reveal`, 360ms, `--theme-transition-x/y/r`), with `html.theme-transitioning` 260ms CSS color transition fallback and `prefers-reduced-motion` guard.
+- **Theme switch transition**: Uses the View Transitions API radial clip-path (`theme-circle-reveal`, `700ms cubic-bezier(0.4, 0, 0.2, 1)`, `--theme-transition-x/y/r`), with `html.theme-transitioning` `520ms` CSS color transition fallback (`580ms` cleanup timeout) and `prefers-reduced-motion` guard.
+- **Theme toggle control (`ThemeToggle.tsx`)**: Tactile Eclipse pill switch (`58×32px`) with a spring-animated puck and morphing eclipse mask. No `title` tooltip is rendered on hover (uses `aria-label`, `aria-pressed`, and `sr-only` text for accessibility).
+- **Brand mark (`SkillTwinLogo.tsx` & `public/favicon.svg`)**: Geometric overlapping-square SVG mark using a mask cutout and `SkillTwin` wordmark (`sm` / `md` / `lg`).
+- **Shared public navbar (`SiteNavbar.tsx`)**: Floating frosted-glass header (`bg-surface-canvas/80 backdrop-blur-xl` on scroll) with a fixed viewport-top `1.5px` scroll progress hairline (`useScroll` + `useSpring`). Reused across `LandingNavbar`, `LoginView`, `SignupView`, `PolicyPageView`, and `PublicTwinView`. `LandingNavbar` adds a pure-CSS sliding active pill (`300ms cubic-bezier(0.25, 1, 0.5, 1)`) and an `800ms` scroll-spy lock.
 
 ### Color Tokens (`:root` vs `[data-theme="dark"]`)
 
@@ -38,8 +41,9 @@ Essential context for making UI updates on `feat/ui-updates`. Source files: `app
 
 ### Radii, Shadows & Motion
 - Radii: `--radius-sm: 6px`, `--radius-md: 8px`, `--radius-lg: 12px`, `--radius-xl: 16px` (nested: inner = outer − padding).
-- Shadows: `--shadow-sm`, `--shadow-md`, `--shadow-lg` (neutral black alphas; `0.05/0.06` light, `0.32/0.36/0.45` dark).
-- Standard easing: `--ease-standard: cubic-bezier(0.22, 1, 0.36, 1)`. Transitions are kept scoped to changed properties (`background-color`, `border-color`, `color`, `transform`).
+- Shadows: `--shadow-sm`, `--shadow-md`, `--shadow-lg` plus neutral Graphite button hover shadows (`--shadow-btn-hover`, `--shadow-btn-primary-hover`, `--shadow-btn-danger-hover`; black alphas in both light and dark modes).
+- Standard easing & transitions: `--ease-standard: cubic-bezier(0.22, 1, 0.36, 1)`. `.btn` hover transitions use `360ms cubic-bezier(0.25, 1, 0.5, 1)` for color/border/background, `380ms` for `box-shadow`, and `320ms` for `transform`.
+- Stage entrance & loading utilities: `.animate-stage-enter` (`550ms`), `.animate-stage-enter-delay-1` (`600ms`, `70ms` delay), `.animate-stage-enter-delay-2` (`650ms`, `140ms` delay), and `.skilltwin-loading-bar` (all guarded by `prefers-reduced-motion`).
 
 ### Tailwind Extensions (`tailwind.config.js`)
 - `brand.{blue, blue-hover, dark, navy, light}`
@@ -68,24 +72,24 @@ Essential context for making UI updates on `feat/ui-updates`. Source files: `app
 When refactoring or polishing UI, expect three different patterns:
 
 1. **Modern token-based Tailwind** *(cleanest — follow this pattern for new UI work)*:
-   `DashboardView`, `LandingPage`, `PublicTwinView`, `PolicyPageView`, `LoginView`, `SignupView`, `LatexStudioView`, `Header`, `Shell`, `Sidebar`.
+   `DashboardView`, `GitHubContributionsCard`, `EvidencePageView` *(refactored to semantic tokens in `07ab957`)*, `LandingPage`, `LandingNavbar`, `SiteNavbar`, `PublicTwinView`, `PolicyPageView`, `LoginView`, `SignupView`, `LatexStudioView`, `Header`, `Shell`, `Sidebar`, `ThemeToggle`, `SkillTwinLogo`.
 2. **Inline `style={{ ... }}` using CSS variables**:
    `GapAnalysisView`, `GapItemCard`, `SkillMatrixView`, `EvidenceDrawer`, `JobAnalysisView`, `JobUploadView`, `ResumeUploadView`, `ResumeStructuredView`, `ResumeOptimizerView`, `BulletDiffCard`, `JobSpecificResumeView`, `EmptyState`, `LoadingState`.
-3. **Legacy Tailwind palette classes (`slate-*`, `blue-*`, `emerald-*`, `amber-*`, `purple-*`) relying on `!important` dark-mode shims in `globals.css:844–928`**:
-   `EvidencePageView`, `InterviewSimulatorView`, `ProjectRecommendationsView`, `ProfileView`.
+3. **Legacy Tailwind palette classes (`slate-*`, `blue-*`, `emerald-*`, `amber-*`, `purple-*`) relying on `!important` dark-mode shims in `globals.css`**:
+   `InterviewSimulatorView`, `ProjectRecommendationsView`, `ProfileView`.
 
 ---
 
 ## 4. High-Impact UI / Dark Mode / Accessibility Polish Targets
 
 ### Broken or Undefined Utility Classes (Tailwind 3.4.17)
-- `text-content-tertiary` (11+ places in `EvidencePageView.tsx`) — should be `text-content-muted`.
-- Tailwind v4 classes used on v3: `shadow-xs` (`EvidencePageView`), `shadow-2xs` (`ProfileView`, `ProjectRecommendationsView`), `backdrop-blur-xs` (`ProjectRecommendationsView`).
-- Invalid sizing/spacing/breakpoints: `w-18 h-18` (`ProfileView`), `py-0.2` (`EvidencePageView`), `xs:inline` (`Header`).
+- `text-content-tertiary`: **resolved** in `EvidencePageView.tsx` (now `0` occurrences after commit `07ab957`).
+- Tailwind v4 classes used on v3: `shadow-2xs` (`ProfileView`, `ProjectRecommendationsView`), `backdrop-blur-xs` (`ProjectRecommendationsView`).
+- Invalid sizing/spacing/breakpoints: `w-18 h-18` (`ProfileView`), `xs:inline` (`Header`).
 - Undefined `Badge` variants: `primary` (`BulletDiffCard`, `ResumeOptimizerView`, `JobSpecificResumeView`), `info` & `warning` (`ProjectRecommendationsView`).
 
 ### Dark-Mode & Light-Mode Contrast Gaps
-- Unmapped Tailwind colors in dark mode: `bg-purple-*`, `bg-sky-*`, `bg-indigo-*`, `bg-blue-100`, `bg-emerald-100`, `bg-amber-100`, `bg-amber-50/90`, `bg-white/80`, `bg-blue-50/30|60|70`, `bg-amber-50/30`, `bg-gray-100`, `text-amber-950`, `text-rose-600` (affecting `EvidencePageView`, `InterviewSimulatorView`, `ProjectRecommendationsView`, `ProfileView`).
+- Unmapped Tailwind colors in dark mode: `bg-purple-*`, `bg-sky-*`, `bg-indigo-*`, `bg-blue-100`, `bg-emerald-100`, `bg-amber-100`, `bg-amber-50/90`, `bg-white/80`, `bg-blue-50/30|60|70`, `bg-amber-50/30`, `bg-gray-100`, `text-amber-950`, `text-rose-600` (affecting `InterviewSimulatorView`, `ProjectRecommendationsView`, `ProfileView`; `EvidencePageView` retains minor `bg-sky-400`/`bg-slate-400` dots at lines 373–374).
 - Hardcoded inline `color: "#92400e"` on amber/weak backgrounds (`EvidenceDrawer`, `BulletDiffCard`, `ResumeOptimizerView`, `JobSpecificResumeView`) — should be `var(--color-partial-text)`.
 - Hardcoded `#f87171` error text in `ResumeUploadView` and `JobUploadView` (low contrast in light mode) — should use `var(--color-gap-text)`.
 

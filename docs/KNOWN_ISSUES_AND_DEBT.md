@@ -1,13 +1,13 @@
 # Known Issues, Security Gaps & Technical Debt
 
-Verified during the read-only audit of commit `5323c93`. Use this list to avoid hidden traps and prioritize fixes accurately.
+Verified during the read-only audit of commit `07ab957` on `main` (building on earlier full audit of `5323c93`). Use this list to avoid hidden traps and prioritize fixes accurately.
 
 ---
 
 ## 1. Critical / Functional Bugs
 
 ### Frontend (`apps/web`)
-1. **React Rules of Hooks violation (`DashboardView.tsx:65–76`)** — `if (!matrix) return <EmptyState />` executes *before* `useMemo(...)`. Crashes React when `matrix` transitions between `null` and non-null.
+1. **React Rules of Hooks violation (`DashboardView.tsx:78–317`)** — `if (isLoading && !matrix)` and `if (!matrix)` early returns execute *before* `useMemo(...)` at line 317. Crashes React when `isLoading` or `matrix` transitions between empty/loading and populated states.
 2. **LaTeX Visual Editor PDF wipeout loop (`LatexStudioView.tsx:206–224` + `App.tsx`)** — When `editedDraft` is non-null, typing calls `onDraftChange` → updates `editedDraft` prop → `useEffect` sees `|| editedDraft` truthy → regenerates `texCode` and calls `setPdfBlobUrl(null)` on every keystroke.
 3. **Projects bullets textarea blocks trailing newlines (`LatexStudioView.tsx`)** — `onChange` runs `.split("\n").map(l => l.trim()).filter(Boolean)`, stripping new empty lines immediately.
 4. **Incomplete user-switch cache reset (`App.tsx`)** — Signing into a different Clerk user clears only a subset of workspace states (leaves `editedResumeDraft`, `savedLatexState`, `interviewSession`, `interviewHistory`, `projectRecommendations`, `activeBlueprint`, `githubReport`, `analyzedRepositories`, `githubUsername`, `githubToken` intact).
@@ -62,9 +62,11 @@ Verified during the read-only audit of commit `5323c93`. Use this list to avoid 
 ## 4. Stale Configs, Type Drift & Dead Code
 
 - **Stale `apps/api/.env.example`**: lists removed JWT/SMTP/OAuth vars and omits Clerk + Redis vars.
-- **Cookie Policy (`PolicyPageView.tsx`)**: documents `skilltwin_theme` but omits `skilltwin_workspace_cache_v1`.
+- **Note on `github.service.ts` contributions source**: The comment on `fetchRepositories` (line 279) states `"strictly no scraping"`, whereas `fetchPublicContributionsCalendar` (lines 113+) fetches GitHub's public contributions HTML page (`github.com/users/:u/contributions`) and falls back to the third-party mirror `github-contributions-api.jogruber.de/v4/:u?y=last` when no token is provided.
+- **Resolved UI debt (`07ab957`)**: `text-content-tertiary` occurrences in `EvidencePageView.tsx` are now `0` (refactored to semantic design tokens).
+- **Cookie Policy (`PolicyPageView.tsx`)**: documents `skilltwin_theme` but omits `skilltwin_workspace_cache_v1` and `skilltwin_github_contrib_cache_v1`.
 - **Dependency version mismatch**: `apps/api/package.json` pairs `express ^4.21.2` with `@types/express ^5.0.0`.
 - **Dead backend files/imports**: `src/providers/ai-factory.ts`, `src/providers/gemini-ai.provider.ts`, `src/providers/prompts/resume-extraction.prompt.ts`, `src/modules/job/job-extraction.prompt.ts`, `src/services/ai/gapInterpreter.ts` (injected, never called), unused `demoGithubSync`/`githubStatus` imports in `app.ts:14`, unused `customRepos` in `github.controller.ts`.
-- **Dead frontend files/exports**: `LoadingState.tsx`, `NavigationItem` (`types/navigation.ts`), `PolicySection.bullets`, `pdfBase64` state (`LatexStudioView`), and 15 unused `api/client.ts` exports (listed in [WEB_FRONTEND.md](./WEB_FRONTEND.md)).
+- **Dead frontend files/exports**: `LoadingState.tsx`, 7 unused modular landing files (`LandingCapabilities.tsx`, `LandingFaq.tsx`, `LandingFooter.tsx`, `LandingHero.tsx`, `LandingPipeline.tsx`, `LandingVerification.tsx`, `landingData.ts`), `NavigationItem` (`types/navigation.ts`), `PolicySection.bullets`, `pdfBase64` state (`LatexStudioView`), and 15 unused `api/client.ts` exports (listed in [WEB_FRONTEND.md](./WEB_FRONTEND.md)).
 - **Contracts quirks**: missing TS type aliases for `roleSkillSchema`, `gapResultSchema`, `roadmapItemSchema`, `evolutionChangeSchema`, `evolutionSnapshotSchema`, `githubRepositoryEvidenceSchema`; `auth.ts` duplicates `usernameRegex`; `interview-engine.ts` ignores `customCount > 5` and uses `Math.random()` for IDs; `project-recommendations-engine.ts` returns static workflow-platform schemas/code/checklist for all 3 project blueprints.
 - **`config.ts`**: unconditionally sets `dns.setServers(["8.8.8.8", "1.1.1.1"])` on startup.

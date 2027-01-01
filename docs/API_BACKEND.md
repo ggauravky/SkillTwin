@@ -99,6 +99,7 @@ Path: `apps/api/` · Entry: `src/server.ts` → `src/app.ts` · Default dev port
 | `POST` | `/api/v1/github/connect` | Body `{ username, token?, resume?, matrix? }` → `GithubEvidenceReport` |
 | `POST` | `/api/v1/github/compare` | Parses `repositories` but ignores it |
 | `GET` | `/api/v1/github/report/latest` | Global `latestReport` |
+| `GET` | `/api/v1/github/contributions?username=` | Public contribution calendar (`days`, streaks, `topLanguages`, `recentCommits`). Accepts optional `x-github-token` header; uses GraphQL when token provided, else public GitHub calendar HTML → `github-contributions-api.jogruber.de` mirror → REST fallback (with up to 3-year streak extension). Caches public results at `github:contrib:v3:<user>:public` (**900s**). |
 | `GET` | `/api/v1/github/repositories` | Global analyzed repos |
 | `GET` | `/api/v1/latex/status` | Reports local `tectonic`/`pdflatex` availability + `freeCloudAvailable: true` |
 | `POST` | `/api/v1/latex/compile` | Returns `{ pdfBase64, engineUsed, compileDurationMs }` or raw `application/pdf` (`Accept: application/pdf` or `?download=true`); `422 { log }` on TeX errors; caches `latex:pdf:<sha256>` (3600s real / 60s offline fallback) |
@@ -161,11 +162,13 @@ All other repos (`analysis-repository.ts`, `github.repository.ts`, `projects.rep
 - **`SkillNormalizer`**: 5-step lookup: exact canonical (100) → alias (95) → punctuation-cleaned alias (92) → suffix-stripped `js`/`css`/version (90) → `C++`/`C#` regex (95).
 - **`documentService`**: max 10 MB, PDF (`pdf-parse`) + TXT (UTF-8), **DOCX throws `DOCX_NOT_IMPLEMENTED`**, min 30 normalized chars (`INSUFFICIENT_TEXT`).
 - **`latexService`**: sanitizes empty environments, stray `\\`, `\small`, plain-text `\href`, injects `inputenc`/`fontenc`. Runs `tectonic`/`pdflatex` (`["-interaction=nonstopmode", "-output-directory", tmpDir, texFile]`, 15s timeout) → `latexonline.cc` ustar `.tar` upload (20s timeout) → `422` on TeX syntax error or offline `%PDF-1.4` fallback.
-- **`githubService`**: fetches up to 15 recently updated repos from GitHub REST API (`User-Agent: SkillTwin-Verification-Engine/1.0`); does not inspect repo trees, dependencies, or test files yet.
+- **`githubService`**:
+  - `fetchRepositories`: fetches up to 15 recently updated repos from GitHub REST API (`User-Agent: SkillTwin-Verification-Engine/1.0`); does not inspect repo trees, dependencies, or test files yet.
+  - `fetchContributionActivity`: builds a 52-week contribution heatmap, active days, current/longest streaks (walking back up to 3 prior calendar years if day 0 is active), top languages, and up to 8 recent commits. Uses GitHub GraphQL when a token is passed (`x-github-token` or `GITHUB_TOKEN`), otherwise GitHub's public contributions HTML → `github-contributions-api.jogruber.de` JSON mirror → REST events/commits fallback. Caches unauthenticated results in Redis under `github:contrib:v3:<username>:public` (900s).
 
 ---
 
 ## 7. Test Suite Summary (`apps/api`)
 
-19 Vitest files, **159 `it`/`test` blocks** (`vitest.config.ts`: `testTimeout: 60000`, `hookTimeout: 60000`):
-`app.test.ts` (13), `auth.test.ts` (7), `redis-cache.test.ts` (3), `database.test.ts` (3), `document.service.test.ts` (6), `gap-engine.test.ts` (16), `github.test.ts` (5), `job-intelligence.test.ts` (9), `job-pipeline-phase4.test.ts` (5), `latex.test.ts` (9), `optimizer-engine.test.ts` (10), `tailoring-engine.test.ts` (10), `projects.test.ts` (4), `public-profile.test.ts` (8), `readiness.test.ts` (10), `resume-intelligence.test.ts` (11), `resume-pipeline-phase2.test.ts` (11), `simulator.test.ts` (6), `skill-normalization.test.ts` (13).
+19 Vitest files, **162 `it`/`test` blocks** (`vitest.config.ts`: `testTimeout: 60000`, `hookTimeout: 60000`):
+`app.test.ts` (13), `auth.test.ts` (7), `redis-cache.test.ts` (3), `database.test.ts` (3), `document.service.test.ts` (6), `gap-engine.test.ts` (16), `github.test.ts` (8), `job-intelligence.test.ts` (9), `job-pipeline-phase4.test.ts` (5), `latex.test.ts` (9), `optimizer-engine.test.ts` (10), `tailoring-engine.test.ts` (10), `projects.test.ts` (4), `public-profile.test.ts` (8), `readiness.test.ts` (10), `resume-intelligence.test.ts` (11), `resume-pipeline-phase2.test.ts` (11), `simulator.test.ts` (6), `skill-normalization.test.ts` (13).

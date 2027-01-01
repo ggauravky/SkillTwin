@@ -391,90 +391,213 @@ code, pre, .font-mono {
 }
 
 .nav-section-label {
-  padding: 24px 16px 8px;
-  font-size: 12px;
-  font-weight: 500;
+  padding: 18px 14px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--text-muted);
 }
 
 .nav-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 12px;
+  gap: 5px;
+  padding: 0 10px;
 }
 
 .nav-button {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
   min-height: 36px;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid transparent;
-  background: transparent;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 150ms var(--ease-standard), color 150ms var(--ease-standard), border-color 150ms var(--ease-standard);
+  overflow: hidden;
+  transition:
+    background-color 280ms cubic-bezier(0.25, 1, 0.5, 1),
+    color 240ms cubic-bezier(0.25, 1, 0.5, 1),
+    border-color 280ms cubic-bezier(0.25, 1, 0.5, 1),
+    box-shadow 300ms cubic-bezier(0.25, 1, 0.5, 1),
+    transform 260ms cubic-bezier(0.25, 1, 0.5, 1);
   text-align: left;
 }
 
 .nav-button:hover {
-  background: var(--bg-subtle);
+  background: var(--bg-canvas);
   color: var(--text-primary);
-  border-color: var(--border-subtle);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-btn-hover);
+  transform: translateX(2px);
+}
+
+.nav-button:active {
+  transform: translateX(1px) scale(0.985);
+}
+
+.nav-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--border-active-soft);
 }
 
 .nav-button.active {
-  background: var(--bg-active);
-  color: var(--text-accent);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
   border-color: var(--border-active-soft);
+  box-shadow: var(--shadow-sm);
   font-weight: 600;
 }
 
+.nav-button.active:hover {
+  transform: translateX(0);
+  border-color: var(--border-accent);
+}
+
+.nav-button .nav-icon {
+  position: relative;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: color 240ms cubic-bezier(0.25, 1, 0.5, 1), transform 260ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.nav-button:hover .nav-icon {
+  color: var(--text-primary);
+}
+
+.nav-button.active .nav-icon {
+  color: var(--color-primary-blue);
+}
+
+.nav-button .nav-label {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .nav-badge {
+  position: relative;
+  z-index: 1;
   margin-left: auto;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 6px;
   background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
   color: var(--text-secondary);
   font-family: var(--font-mono);
+  flex-shrink: 0;
+}
+
+.nav-badge-gap {
+  background: var(--color-gap-bg);
+  color: var(--color-gap-text);
+  border-color: var(--color-gap-border);
+}
+
+.nav-badge-brand {
+  background: var(--bg-active);
+  color: var(--text-accent);
+  border-color: var(--border-active-soft);
 }
 
 .sidebar-footer {
   margin-top: auto;
-  padding: 16px;
+  padding: 12px;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-sidebar);
 }
 
 .active-profile-card {
-  padding: 12px;
-  border-radius: var(--radius-md);
+  padding: 9px 10px;
+  border-radius: 12px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  transition:
+    background-color 280ms cubic-bezier(0.25, 1, 0.5, 1),
+    border-color 280ms cubic-bezier(0.25, 1, 0.5, 1),
+    box-shadow 300ms cubic-bezier(0.25, 1, 0.5, 1),
+    transform 260ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.active-profile-card:hover {
+  background: var(--bg-canvas);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-btn-hover);
+  transform: translateY(-1px);
+}
+
+.active-profile-card:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.active-profile-card.active {
+  background: var(--bg-canvas);
+  border-color: var(--border-active-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.active-profile-card .profile-chevron {
+  transition: transform 260ms cubic-bezier(0.25, 1, 0.5, 1), color 240ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.active-profile-card:hover .profile-chevron {
+  transform: translateX(2px);
+  color: var(--text-primary);
 }
 
 .avatar-badge {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  background: var(--color-primary-blue);
-  color: #ffffff;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
-  font-size: 14px;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.02em;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-button,
+  .nav-button .nav-icon,
+  .active-profile-card,
+  .active-profile-card .profile-chevron {
+    transition: none;
+  }
+  .nav-button:hover,
+  .nav-button:active,
+  .active-profile-card:hover,
+  .active-profile-card:active,
+  .active-profile-card:hover .profile-chevron {
+    transform: none;
+  }
 }
 
 /* Main Content Area */
@@ -491,7 +614,9 @@ code, pre, .font-mono {
   height: 56px;
   padding: 0 12px;
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-canvas);
+  background: color-mix(in srgb, var(--bg-canvas) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   display: flex;
   align-items: center;
   justify-content: space-between;
