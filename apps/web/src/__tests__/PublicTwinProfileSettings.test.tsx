@@ -56,29 +56,74 @@ describe("Phase 4: Public Verified Twin Profile Settings in ProfileView", () => 
     expect(screen.getByTestId("twin-status-public")).toBeDefined();
     expect(screen.getByText(/Publicly Discoverable/i)).toBeDefined();
 
-    // Verify username handle input
-    const usernameInput = screen.getByTestId("twin-username-input") as HTMLInputElement;
-    expect(usernameInput.value).toBe("alexdev");
+    // Verify read-only public handle display + Edit Handle button (no inline input on page)
+    expect(screen.getByTestId("twin-url-display").textContent).toContain("alexdev");
+    expect(screen.getByTestId("edit-handle-btn")).toBeDefined();
+    expect(screen.queryByTestId("twin-username-input")).toBeNull();
 
-    // Verify all 6 feature toggles are rendered
+    // Verify all 6 auto-saving feature toggles are rendered (no Save Twin Settings button or pitch)
     expect(screen.getByTestId("toggle-public-visibility")).toBeDefined();
     expect(screen.getByTestId("toggle-recruiter-matcher")).toBeDefined();
     expect(screen.getByTestId("toggle-github-evidence")).toBeDefined();
     expect(screen.getByTestId("toggle-skill-matrix")).toBeDefined();
     expect(screen.getByTestId("toggle-projects")).toBeDefined();
     expect(screen.getByTestId("toggle-contact-email")).toBeDefined();
-
-    // Verify custom pitch text
-    const pitchInput = screen.getByTestId("twin-custom-pitch-input") as HTMLTextAreaElement;
-    expect(pitchInput.value).toContain("Currently open to Senior Distributed Systems roles");
+    expect(screen.queryByTestId("twin-custom-pitch-input")).toBeNull();
+    expect(screen.queryByTestId("save-twin-settings-btn")).toBeNull();
 
     // Verify Action buttons
     expect(screen.getByTestId("copy-twin-link-btn")).toBeDefined();
     expect(screen.getByTestId("preview-twin-btn")).toBeDefined();
-    expect(screen.getByTestId("save-twin-settings-btn")).toBeDefined();
+    expect(screen.getByTestId("share-twin-btn")).toBeDefined();
   });
 
-  it("toggles privacy switches and updates custom elevator pitch", async () => {
+  it("auto-saves visibility toggle directly to API on click", async () => {
+    const updateSpy = vi
+      .spyOn(clientModule, "updateUserProfile")
+      .mockResolvedValue({
+        ...mockUser,
+        publicSettings: {
+          ...mockUser.publicSettings!,
+          isPublic: false,
+        },
+      });
+    const onUpdateUserMock = vi.fn();
+
+    render(
+      <ProfileView
+        currentUser={mockUser}
+        onUpdateUser={onUpdateUserMock}
+        onNavigate={vi.fn()}
+      />
+    );
+
+    const publicToggle = screen.getByTestId("toggle-public-visibility");
+    expect(publicToggle.getAttribute("aria-checked")).toBe("true");
+
+    fireEvent.click(publicToggle);
+    expect(publicToggle.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByTestId("twin-status-private")).toBeDefined();
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          publicSettings: expect.objectContaining({
+            isPublic: false,
+          }),
+        })
+      );
+      expect(onUpdateUserMock).toHaveBeenCalled();
+    });
+  });
+
+  it("opens Share modal with X, LinkedIn, and Copy Link options", async () => {
+    const writeTextMock = vi.fn();
+    Object.assign(navigator, {
+      clipboard: {
+        writeText: writeTextMock,
+      },
+    });
+
     render(
       <ProfileView
         currentUser={mockUser}
@@ -87,25 +132,19 @@ describe("Phase 4: Public Verified Twin Profile Settings in ProfileView", () => 
       />
     );
 
-    const publicToggle = screen.getByTestId("toggle-public-visibility");
-    expect(publicToggle.getAttribute("aria-checked")).toBe("true");
-
-    // Toggle public visibility to private
-    fireEvent.click(publicToggle);
-    expect(publicToggle.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByTestId("twin-status-private")).toBeDefined();
-
-    // Edit custom elevator pitch
-    const pitchInput = screen.getByTestId("twin-custom-pitch-input");
-    fireEvent.change(pitchInput, {
-      target: { value: "Lead Systems Engineer targeting distributed infrastructure." },
+    fireEvent.click(screen.getByTestId("share-twin-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("share-twin-modal")).toBeDefined();
     });
-    expect((pitchInput as HTMLTextAreaElement).value).toBe(
-      "Lead Systems Engineer targeting distributed infrastructure."
-    );
+
+    expect(screen.getByTestId("share-x-btn")).toBeDefined();
+    expect(screen.getByTestId("share-linkedin-twin-btn")).toBeDefined();
+
+    fireEvent.click(screen.getByTestId("share-modal-copy-btn"));
+    expect(writeTextMock).toHaveBeenCalledWith(expect.stringContaining("/@alexdev"));
   });
 
-  it("triggers debounced check on username change and calls updateUserProfile on save", async () => {
+  it("opens Edit Public Handle modal, checks availability, and saves via API", async () => {
     const checkUsernameSpy = vi
       .spyOn(clientModule, "checkUsernameAvailability")
       .mockResolvedValue({ available: true, message: "Handle is available!" });
@@ -118,7 +157,6 @@ describe("Phase 4: Public Verified Twin Profile Settings in ProfileView", () => 
         publicSettings: {
           ...mockUser.publicSettings!,
           username: "alex-systems",
-          contactEmailVisible: true,
         },
       });
 
@@ -132,27 +170,29 @@ describe("Phase 4: Public Verified Twin Profile Settings in ProfileView", () => 
       />
     );
 
+    // Open handle edit modal
+    fireEvent.click(screen.getByTestId("edit-handle-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("edit-handle-modal")).toBeDefined();
+    });
+
     const usernameInput = screen.getByTestId("twin-username-input");
     fireEvent.change(usernameInput, { target: { value: "alex-systems" } });
 
     await waitFor(() => {
       expect(checkUsernameSpy).toHaveBeenCalledWith("alex-systems");
+      expect(screen.getByTestId("username-available-badge")).toBeDefined();
     });
 
-    // Toggle contact email to true
-    const contactEmailToggle = screen.getByTestId("toggle-contact-email");
-    fireEvent.click(contactEmailToggle);
-
-    // Click Save Twin Settings
-    const saveBtn = screen.getByTestId("save-twin-settings-btn");
-    fireEvent.click(saveBtn);
+    // Save handle via modal API call
+    fireEvent.click(screen.getByTestId("save-handle-btn"));
 
     await waitFor(() => {
       expect(updateUserProfileSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           username: "alex-systems",
           publicSettings: expect.objectContaining({
-            contactEmailVisible: true,
+            username: "alex-systems",
           }),
         })
       );
@@ -161,9 +201,10 @@ describe("Phase 4: Public Verified Twin Profile Settings in ProfileView", () => 
     expect(onUpdateUserMock).toHaveBeenCalled();
   });
 
-  it("handles copy dossier link and preview dossier navigation", () => {
+  it("handles copy dossier link and opens preview dossier in a new tab", () => {
     const onNavigateMock = vi.fn();
     const writeTextMock = vi.fn();
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
     Object.assign(navigator, {
       clipboard: {
         writeText: writeTextMock,
@@ -184,9 +225,98 @@ describe("Phase 4: Public Verified Twin Profile Settings in ProfileView", () => 
     expect(writeTextMock).toHaveBeenCalledWith(expect.stringContaining("/@alexdev"));
     expect(writeTextMock).not.toHaveBeenCalledWith(expect.stringContaining("#/"));
 
-    // Click Preview Dossier
+    // Click Preview Dossier -> opens new tab instead of navigating same page
     const previewBtn = screen.getByTestId("preview-twin-btn");
     fireEvent.click(previewBtn);
-    expect(onNavigateMock).toHaveBeenCalledWith("public_twin");
+    expect(openSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/@alexdev"),
+      "_blank",
+      "noopener,noreferrer"
+    );
+    expect(onNavigateMock).not.toHaveBeenCalledWith("public_twin");
+  });
+
+  it("removes verified badge next to name and opens Edit Profile modal fetching fresh data", async () => {
+    const getUserProfileSpy = vi
+      .spyOn(clientModule, "getUserProfile")
+      .mockResolvedValue({
+        ...mockUser,
+        name: "Alex Updated DB",
+      });
+    const updateUserProfileSpy = vi
+      .spyOn(clientModule, "updateUserProfile")
+      .mockResolvedValue({
+        ...mockUser,
+        name: "Alex Saved",
+        profile: { ...mockUser.profile, targetRole: "Staff Engineer" },
+      });
+    const onUpdateUserMock = vi.fn();
+
+    render(
+      <ProfileView
+        currentUser={mockUser}
+        onUpdateUser={onUpdateUserMock}
+        onNavigate={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByTestId("verified-badge")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("edit-profile-btn"));
+    await waitFor(() => {
+      expect(screen.getByTestId("edit-profile-modal")).toBeDefined();
+      expect(getUserProfileSpy).toHaveBeenCalled();
+    });
+
+    fireEvent.change(screen.getByTestId("profile-edit-name-input"), {
+      target: { value: "Alex Saved" },
+    });
+    fireEvent.change(screen.getByTestId("profile-edit-role-input"), {
+      target: { value: "Staff Engineer" },
+    });
+    fireEvent.click(screen.getByTestId("save-profile-btn"));
+
+    await waitFor(() => {
+      expect(updateUserProfileSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Alex Saved",
+          targetRole: "Staff Engineer",
+        })
+      );
+      expect(onUpdateUserMock).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "Alex Saved" })
+      );
+    });
+  });
+
+  it("uploads a profile avatar through the Cloudinary upload API helper", async () => {
+    const uploadSpy = vi
+      .spyOn(clientModule, "uploadProfileAvatar")
+      .mockResolvedValue({
+        ...mockUser,
+        avatarUrl: "https://res.cloudinary.com/demo/image/upload/v1/avatar.png",
+      });
+    const onUpdateUserMock = vi.fn();
+
+    render(
+      <ProfileView
+        currentUser={mockUser}
+        onUpdateUser={onUpdateUserMock}
+        onNavigate={vi.fn()}
+      />
+    );
+
+    const fileInput = screen.getByTestId("avatar-file-input") as HTMLInputElement;
+    const file = new File(["img"], "avatar.png", { type: "image/png" });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(uploadSpy).toHaveBeenCalledWith(file);
+      expect(onUpdateUserMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          avatarUrl: "https://res.cloudinary.com/demo/image/upload/v1/avatar.png",
+        })
+      );
+    });
   });
 });

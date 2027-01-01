@@ -1,12 +1,36 @@
 import { Router, type Request, type Response } from "express";
+import multer from "multer";
 import { verifyWebhook } from "@clerk/express/webhooks";
 import { config } from "../../config.js";
 import { authService } from "./auth.service.js";
 import { requireAuth } from "./auth.middleware.js";
+import {
+  CloudinaryConfigError,
+  uploadAvatarToCloudinary,
+} from "./cloudinary.service.js";
 import { updateProfileRequestSchema } from "@skilltwin/contracts";
 
 export const authRouter = Router();
 export const profileRouter = Router();
+
+const ALLOWED_AVATAR_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max
+  fileFilter: (_req, file, cb) => {
+    if (!ALLOWED_AVATAR_TYPES.has(file.mimetype)) {
+      cb(new Error("Only JPEG, PNG, WebP, or GIF images are allowed."));
+      return;
+    }
+    cb(null, true);
+  },
+});
 
 // ==========================================
 // 1. PUBLIC CLERK CLIENT CONFIG (GET /api/v1/auth/config)
@@ -82,6 +106,63 @@ profileRouter.patch("/", requireAuth, async (req: Request, res: Response) => {
       message: err?.message || "Failed to update profile.",
     });
   }
+});
+
+// Upload profile avatar via Cloudinary and persist secure_url to MongoDB
+profileRouter.post("/avatar", requireAuth, (req: Request, res: Response) => {
+  avatarUpload.single("avatar")(req, res, async (uploadErr: any) => {
+    if (uploadErr) {
+      const status = uploadErr?.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+      const message =
+        uploadErr?.code === "LIMIT_FILE_SIZE"
+          ? "Image must be 5 MB or smaller."
+          : uploadErr?.message || "Invalid image upload.";
+      res.status(status).json({ success: false, message });
+      return;
+    }
+
+    if (!req.file) {
+      res.status(400).json({ success: false, message: "Please select an image file to upload." });
+      return;
+    }
+
+    try {
+      const uploaded = await uploadAvatarToCloudinary(
+        req.file.buffer,
+        req.file.mimetype,
+        req.userId!
+      );
+
+      const updatedUser = await authService.updateProfile(req.userId!, {
+        avatarUrl: uploaded.secureUrl,
+      });
+
+      if (!updatedUser) {
+        res.status(404).json({ success: false, message: "User not found." });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        message: "Profile image updated.",
+        avatarUrl: uploaded.secureUrl,
+        user: updatedUser,
+      });
+    } catch (err: any) {
+      if (err instanceof CloudinaryConfigError) {
+        res.status(err.status).json({
+          success: false,
+          code: err.code,
+          message: err.message,
+        });
+        return;
+      }
+      res.status(502).json({
+        success: false,
+        message: err?.message || "Failed to upload avatar image.",
+      });
+    }
+  });
 });
 
 // ==========================================

@@ -27,6 +27,10 @@ const managedKeys = [
   "CLERK_SECRET_KEY",
   "CLERK_WEBHOOK_SIGNING_SECRET",
   "REDIS_URL",
+  "CLOUDINARY_CLOUD_NAME",
+  "CLOUDINARY_API_KEY",
+  "CLOUDINARY_API_SECRET",
+  "CLOUDINARY_FOLDER",
 ];
 
 // Strip empty strings loaded from `.env` files before cascading across fallback paths,
@@ -78,6 +82,10 @@ const environmentSchema = z.object({
   CLERK_SECRET_KEY: z.string().optional().default(""),
   CLERK_WEBHOOK_SIGNING_SECRET: z.string().optional().default(""),
   REDIS_URL: z.string().optional().default(""),
+  CLOUDINARY_CLOUD_NAME: z.string().optional().default(""),
+  CLOUDINARY_API_KEY: z.string().optional().default(""),
+  CLOUDINARY_API_SECRET: z.string().optional().default(""),
+  CLOUDINARY_FOLDER: z.string().optional().default("skilltwin/avatars"),
 });
 
 export const config = environmentSchema.parse(process.env);
