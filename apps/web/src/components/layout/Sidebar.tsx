@@ -153,8 +153,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="sidebar-header">
         <button
           type="button"
-          className="brand-title cursor-pointer bg-transparent border-0 p-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/35 rounded-lg"
+          className="sidebar-brand-pill focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/35"
           onClick={() => handleNavClick("dashboard")}
+          aria-label="SkillTwin dashboard"
         >
           <SkillTwinLogo size="md" />
         </button>
@@ -163,10 +164,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={onMobileClose}
-            className="p-1.5 rounded-lg text-content-secondary hover:text-content-primary hover:bg-surface-subtle md:hidden transition-colors"
+            className="absolute right-3 p-1.5 rounded-full text-content-secondary hover:text-content-primary hover:bg-surface-subtle md:hidden transition-colors"
             aria-label="Close Navigation"
           >
-            <X size={18} strokeWidth={1.5} />
+            <X size={17} strokeWidth={1.6} />
           </button>
         )}
       </div>
@@ -191,14 +192,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     >
                       {active && (
                         <motion.span
-                          layoutId="sidebar-active-rail"
+                          layoutId="sidebar-active-pill"
                           aria-hidden="true"
                           transition={
                             shouldReduceMotion
                               ? { duration: 0 }
-                              : { type: "tween", duration: 0.24, ease: [0.25, 1, 0.5, 1] }
+                              : { type: "tween", duration: 0.26, ease: [0.25, 1, 0.5, 1] }
                           }
-                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-brand-blue"
+                          className="nav-active-pill"
                         />
                       )}
 

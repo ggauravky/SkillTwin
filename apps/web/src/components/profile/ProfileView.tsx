@@ -23,6 +23,8 @@ import {
   Code2,
   KeyRound,
 } from "lucide-react";
+import { Show, UserButton } from "@clerk/react";
+import { useClerkRuntime } from "../../context/ClerkRuntimeContext.js";
 import type { SafeUser, UpdateProfileRequest } from "@skilltwin/contracts";
 import {
   updateUserProfile,
@@ -789,17 +791,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               Manage your Google, GitHub, and LinkedIn logins, password, two-factor authentication, and active sessions in Clerk.
             </p>
           </div>
-          {onOpenClerkAccount && (
-            <button
-              type="button"
-              onClick={onOpenClerkAccount}
-              className="shrink-0 inline-flex items-center gap-2 text-sm font-medium text-slate-800 hover:text-slate-950 bg-slate-50 hover:bg-slate-100 border border-slate-200 px-4 py-2.5 rounded-lg transition-colors"
-              data-testid="manage-clerk-account-btn"
-            >
-              <ShieldCheck size={16} strokeWidth={1.5} className="text-brand-blue" />
-              <span>Manage Clerk Account</span>
-            </button>
-          )}
+          <div className="flex items-center gap-3 shrink-0">
+            <ClerkProfileAvatarButton />
+            {onOpenClerkAccount && (
+              <button
+                type="button"
+                onClick={onOpenClerkAccount}
+                className="shrink-0 inline-flex items-center gap-2 text-sm font-medium text-slate-800 hover:text-slate-950 bg-slate-50 hover:bg-slate-100 border border-slate-200 px-4 py-2.5 rounded-lg transition-colors"
+                data-testid="manage-clerk-account-btn"
+              >
+                <ShieldCheck size={16} strokeWidth={1.5} className="text-brand-blue" />
+                <span>Manage Clerk Account</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -866,5 +871,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </div>
     </div>
+  );
+};
+
+const ClerkProfileAvatarButton: React.FC = () => {
+  const { publishableKey } = useClerkRuntime();
+  if (!publishableKey) return null;
+
+  return (
+    <Show when="signed-in">
+      <div className="inline-flex items-center justify-center shrink-0" data-testid="profile-clerk-user-button">
+        <UserButton
+          appearance={{
+            elements: {
+              avatarBox: "w-9 h-9 rounded-full ring-1 ring-border-subtle",
+            },
+          }}
+        />
+      </div>
+    </Show>
   );
 };

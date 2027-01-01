@@ -109,7 +109,7 @@ export const Shell: React.FC<ShellProps> = ({
         onClick={() => setIsMobileOpen(false)}
         aria-hidden="true"
       />
-      <div className="main-wrapper flex-1 flex flex-col min-w-0 w-full md:w-[calc(100%-256px)] pb-20 md:pb-0">
+      <div className="main-wrapper flex-1 flex flex-col min-w-0 w-full pb-20 md:pb-0">
         <Header
           currentScreen={currentScreen}
           activeRole={activeRole}
@@ -122,21 +122,21 @@ export const Shell: React.FC<ShellProps> = ({
           onLogout={onLogout}
           onNavigate={onNavigate}
         />
-        <main className="content-container flex-1 p-3 sm:p-5 md:p-7 max-w-7xl w-full mx-auto box-border">
+        <main className="content-container flex-1 w-full box-border">
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Floating Mobile Bottom Navigation Dock */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 bg-surface-canvas/95 backdrop-blur-sm border-t border-border-subtle z-40 px-2 py-1.5 grid grid-cols-5 gap-1 items-center shadow-popover"
+        className="md:hidden fixed bottom-3 inset-x-3 bg-surface-canvas/90 backdrop-blur-xl border border-border-subtle rounded-full z-40 px-2 py-1.5 grid grid-cols-5 gap-1 items-center shadow-[0_12px_32px_-8px_rgba(23,23,23,0.18)] dark:shadow-[0_14px_34px_-8px_rgba(0,0,0,0.65)]"
       >
         <button
           type="button"
           onClick={() => onNavigate("dashboard")}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md text-xs font-medium min-w-0 transition-colors ${
-            isNavActive("dashboard") ? "text-brand-blue bg-brand-light/60" : "text-content-secondary hover:text-content-primary"
+          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[11px] font-medium min-w-0 transition-colors ${
+            isNavActive("dashboard") ? "text-brand-blue bg-brand-light/70" : "text-content-secondary hover:text-content-primary"
           }`}
         >
           <LayoutDashboard size={16} strokeWidth={1.5} />
@@ -146,8 +146,8 @@ export const Shell: React.FC<ShellProps> = ({
         <button
           type="button"
           onClick={() => onNavigate("resume_upload")}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md text-xs font-medium min-w-0 transition-colors ${
-            isNavActive("resume") ? "text-brand-blue bg-brand-light/60" : "text-content-secondary hover:text-content-primary"
+          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[11px] font-medium min-w-0 transition-colors ${
+            isNavActive("resume") ? "text-brand-blue bg-brand-light/70" : "text-content-secondary hover:text-content-primary"
           }`}
         >
           <FileText size={16} strokeWidth={1.5} />
@@ -157,8 +157,8 @@ export const Shell: React.FC<ShellProps> = ({
         <button
           type="button"
           onClick={() => onNavigate("skill_matrix")}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md text-xs font-medium min-w-0 transition-colors ${
-            isNavActive("skills") ? "text-brand-blue bg-brand-light/60" : "text-content-secondary hover:text-content-primary"
+          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[11px] font-medium min-w-0 transition-colors ${
+            isNavActive("skills") ? "text-brand-blue bg-brand-light/70" : "text-content-secondary hover:text-content-primary"
           }`}
         >
           <BarChart2 size={16} strokeWidth={1.5} />
@@ -168,8 +168,8 @@ export const Shell: React.FC<ShellProps> = ({
         <button
           type="button"
           onClick={() => onNavigate("gap_analysis")}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md text-xs font-medium min-w-0 transition-colors ${
-            isNavActive("gap_analysis") ? "text-brand-blue bg-brand-light/60" : "text-content-secondary hover:text-content-primary"
+          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[11px] font-medium min-w-0 transition-colors ${
+            isNavActive("gap_analysis") ? "text-brand-blue bg-brand-light/70" : "text-content-secondary hover:text-content-primary"
           }`}
         >
           <GitCompare size={16} strokeWidth={1.5} />
@@ -179,8 +179,8 @@ export const Shell: React.FC<ShellProps> = ({
         <button
           type="button"
           onClick={() => onNavigate("latex_studio")}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-md text-xs font-medium min-w-0 transition-colors ${
-            isNavActive("latex_studio") ? "text-brand-blue bg-brand-light/60" : "text-content-secondary hover:text-content-primary"
+          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[11px] font-medium min-w-0 transition-colors ${
+            isNavActive("latex_studio") ? "text-brand-blue bg-brand-light/70" : "text-content-secondary hover:text-content-primary"
           }`}
         >
           <FileCode size={16} strokeWidth={1.5} />
