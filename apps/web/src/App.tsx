@@ -1259,6 +1259,8 @@ export const App: React.FC = () => {
       hasResume={!!resume}
       hasJob={!!job}
       onReset={handleReset}
+      onRefresh={() => void loadUserData(false)}
+      isSyncing={backgroundSyncing}
       skillCount={matrix?.items.length || 0}
       criticalGapCount={gapReport?.summary.criticalGapCount || 0}
       candidateName={currentUser?.name || resume?.profile.name || "Developer Twin"}

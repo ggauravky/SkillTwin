@@ -8,10 +8,12 @@ import type { ActiveScreen } from "../../types/navigation.js";
 interface ShellProps {
   currentScreen: ActiveScreen;
   onNavigate: (screen: ActiveScreen) => void;
-  activeRole: string;
-  hasResume: boolean;
-  hasJob: boolean;
+  activeRole?: string;
+  hasResume?: boolean;
+  hasJob?: boolean;
   onReset?: () => void;
+  onRefresh?: () => void;
+  isSyncing?: boolean;
   skillCount: number;
   criticalGapCount: number;
   candidateName: string;
@@ -26,7 +28,8 @@ export const Shell: React.FC<ShellProps> = ({
   activeRole,
   hasResume,
   hasJob,
-  onReset,
+  onRefresh,
+  isSyncing = false,
   skillCount,
   criticalGapCount,
   candidateName,
@@ -91,6 +94,8 @@ export const Shell: React.FC<ShellProps> = ({
         skillCount={skillCount}
         criticalGapCount={criticalGapCount}
         candidateName={candidateName}
+        userEmail={currentUser?.email}
+        avatarUrl={currentUser?.avatarUrl}
         isMobileOpen={isMobileOpen}
         onMobileClose={() => setIsMobileOpen(false)}
       />
@@ -106,10 +111,12 @@ export const Shell: React.FC<ShellProps> = ({
       />
       <div className="main-wrapper flex-1 flex flex-col min-w-0 w-full md:w-[calc(100%-256px)] pb-20 md:pb-0">
         <Header
+          currentScreen={currentScreen}
           activeRole={activeRole}
           hasResume={hasResume}
           hasJob={hasJob}
-          onReset={onReset}
+          onRefresh={onRefresh}
+          isSyncing={isSyncing}
           onToggleMobileMenu={() => setIsMobileOpen((prev) => !prev)}
           currentUser={currentUser}
           onLogout={onLogout}
