@@ -6,6 +6,10 @@ This document traces how `@skilltwin/web`, `@skilltwin/api`, and `@skilltwin/con
 
 ## 1. High-Level Architecture
 
+> **Visual Map:** Open [WORKFLOW_ARCHITECTURE.svg](./WORKFLOW_ARCHITECTURE.svg) for the full one-glance SVG map of all connected pages, client/server caches, API pipelines, contracts, and external services.
+
+![SkillTwin Complete Architecture & Workflow Map](./WORKFLOW_ARCHITECTURE.svg)
+
 ```mermaid
 flowchart LR
     User["Browser User / Recruiter"]
@@ -60,6 +64,8 @@ It is important to recognize four coexisting layers inside `apps/api/src/`:
    - `syncClerkUser` links an existing MongoDB user by **verified email** (preserving `_id`, resumes, skill matrices, and `@username`) or creates `usr-<uuid>` with a unique handle.
    - Optional Svix webhook `POST /api/webhooks/clerk` handles `user.created`, `user.updated`, and `user.deleted` (raw JSON body mounted *before* `express.json()` and global rate limiter).
 4. **Post-auth data hydration (`App.tsx:loadUserData`)**:
+   - Distinguishes fresh sign-in (`workspaceSyncing` → renders Dashboard skeleton) from browser refresh with cached session (`backgroundSyncing` → silent AJAX rehydration without flashing a blocking skeleton).
+   - Also displays a smooth `"Preparing your SkillTwin workspace"` transition screen (`workspace-auth-loading`) while finalizing sign-in.
    - Fetches `GET /api/v1/resumes/latest`, `GET /api/v1/resumes/:id/matrix`, `GET /api/v1/jobs/latest`, and `GET /api/v1/gap/latest`.
    - Does **not** refetch optimization, tailored resume, readiness, interview history, project recommendations, or GitHub evidence on login/reload (those rely on `workspaceCache`).
 
@@ -129,11 +135,18 @@ All three delegate core logic to pure engines in `@skilltwin/contracts` and incl
 
 ---
 
-### H. GitHub Evidence Corroboration
-1. User enters GitHub username (+ optional PAT kept only in React state, never persisted) in `EvidencePageView` → `POST /api/v1/github/connect`.
+### H. GitHub Evidence Corroboration & Contribution Activity Heatmap
+**1. Evidence corroboration (`EvidencePageView`):**
+1. User enters GitHub username (+ optional PAT kept only in React state, never persisted) → `POST /api/v1/github/connect`.
 2. `GithubService.fetchRepositories` calls `GET https://api.github.com/users/{username}/repos?sort=updated&per_page=15` (no file-tree, dependency, test-file, or language-bytes inspection — those metadata fields are currently hardcoded/minimal).
 3. `compareGithubEvidence` from `@skilltwin/contracts` matches resume skills against repos → emits `VERIFIED`, `DISCREPANCY` (non-accusatory wording), or `GITHUB_ONLY`.
 4. Stores single global `latestReport` in memory (no `userId` scoping).
+
+**2. Live 52-week contribution activity (`GitHubContributionsCard` on `DashboardView`):**
+1. Reads `localStorage["skilltwin_github_contrib_cache_v1"]` immediately (max 5 profiles; **2 min fresh**, **6 hr stale** window) — shows cached heatmap immediately and refreshes silently in the background via AJAX if stale.
+2. Calls `GET /api/v1/github/contributions?username=<user>` (optional `x-github-token` header).
+3. Backend checks Redis key `github:contrib:v3:<user>:public` (**900s**) for unauthenticated calls.
+4. Fetches GraphQL `contributionsCollection` (when token provided), OR public GitHub calendar HTML (`github.com/users/:u/contributions`) → `github-contributions-api.jogruber.de` mirror → REST events/commits fallback, plus up to 3 prior calendar years when day 0 is active so multi-year streaks remain accurate.
 
 ---
 
@@ -149,8 +162,9 @@ All three delegate core logic to pure engines in `@skilltwin/contracts` and incl
 
 Two independent caching layers exist:
 1. **Frontend `localStorage` (`apps/web/src/lib/workspaceCache.ts`)**:
-   - `skilltwin_workspace_cache_v1` (7-day TTL, version `1`, scoped by `clerkId`) — persists user + all workspace artifacts **except** `githubToken`. Cleared on sign-out, user switch (partially — see known issues), or Reset.
+   - `skilltwin_workspace_cache_v1` (7-day TTL, version `1`, scoped by `clerkId`) — persists user + all workspace artifacts including `githubContributions`, **except** `githubToken`. Cleared on sign-out, user switch (partially — see known issues), or Reset.
+   - `skilltwin_github_contrib_cache_v1` (2 min fresh, 6 hr max stale, max 5 profiles) — enables instant GitHub heatmap rendering with silent background AJAX refresh. Cleared with `clearWorkspaceSnapshot()`.
    - `skilltwin_theme` (no TTL) — `"light"` or `"dark"`.
 2. **Backend Redis / In-Memory TTL (`apps/api/src/modules/cache/redis-cache.service.ts`)**:
    - Key prefix `"skilltwin:"`. In-memory fallback capped at 500 entries (FIFO).
-   - Keys: `user:clerk:<id>` (300s), `public:twin:<username>` (180s), `workspace:<scope>:resume:latest` (300s), `workspace:<scope>:matrix:<id>` (300s), `workspace:<scope>:job:latest` (300s), `workspace:<scope>:gap:latest` (300s), `optimizer:rewrite:<sha256>` (3600s/1800s), `latex:pdf:<sha256>` (3600s/60s).
+   - Keys: `user:clerk:<id>` (300s), `public:twin:<username>` (180s), `workspace:<scope>:resume:latest` (300s), `workspace:<scope>:matrix:<id>` (300s), `workspace:<scope>:job:latest` (300s), `workspace:<scope>:gap:latest` (300s), `optimizer:rewrite:<sha256>` (3600s/1800s), `latex:pdf:<sha256>` (3600s/60s), `github:contrib:v3:<username>:public` (900s).

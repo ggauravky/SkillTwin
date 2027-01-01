@@ -47,8 +47,9 @@ Clean History API routing (no hash `#/` needed, though legacy hash URLs are norm
 No external store (Redux/Zustand) is used; all workspace state lives in `useState` hooks inside `App.tsx`.
 
 - **Exact `localStorage` keys** (zero `sessionStorage` usage):
-  1. **`skilltwin_theme`** (`ThemeContext.tsx`) — `"light" | "dark"`, no TTL. Supports View Transitions radial clip-path animation with `.theme-transitioning` fallback and `prefers-reduced-motion` guard.
-  2. **`skilltwin_workspace_cache_v1`** (`lib/workspaceCache.ts`) — version `1`, TTL `7 * 24 * 60 * 60 * 1000` (7 days). Stores `clerkId`, `currentUser`, `resume`, `matrix`, `job`, `jobAnalysis`, `gapReport`, `optimization`, `tailoredResume`, `editedResumeDraft`, `savedLatexState`, `readinessReport`, `interviewSession`, `interviewHistory`, `projectRecommendations`, `activeBlueprint`, `githubReport`, `analyzedRepositories`, `githubUsername`, `updatedAt`. `githubToken` is **never** persisted (memory only).
+  1. **`skilltwin_theme`** (`ThemeContext.tsx`) — `"light" | "dark"`, no TTL. Supports View Transitions radial clip-path animation (`700ms`) with `.theme-transitioning` CSS crossfade fallback (`520ms` transition / `580ms` cleanup) and `prefers-reduced-motion` guard.
+  2. **`skilltwin_workspace_cache_v1`** (`lib/workspaceCache.ts`) — version `1`, TTL `7 * 24 * 60 * 60 * 1000` (7 days). Stores `clerkId`, `currentUser`, `resume`, `matrix`, `job`, `jobAnalysis`, `gapReport`, `optimization`, `tailoredResume`, `editedResumeDraft`, `savedLatexState`, `readinessReport`, `interviewSession`, `interviewHistory`, `projectRecommendations`, `activeBlueprint`, `githubReport`, `analyzedRepositories`, `githubUsername`, `githubContributions`, `updatedAt`. `githubToken` is **never** persisted (memory only).
+  3. **`skilltwin_github_contrib_cache_v1`** (`lib/workspaceCache.ts`) — dedicated stale-while-revalidate cache for GitHub contribution activity summaries via `loadGithubContribCache` / `saveGithubContribCache` (fresh window `2 * 60 * 1000` / 2 min, max stale age `6 * 60 * 60 * 1000` / 6 hours, capped at 5 most recently inspected GitHub profiles; cleared by `clearWorkspaceSnapshot()`).
 - **`ClerkRuntimeContext.tsx`**: exports `decodeClerkFapiHost`, `getClerkKeyMode`, and provides `{ publishableKey, isResolvingKey, diagnostics, retryConfigFetch }`. Falls back to `GET /api/v1/auth/config` (6s timeout) if build-time key is missing.
 - **`lib/resumeDraft.ts`**: pure merge utility `buildEditedResumeDraft(masterResume, tailoredResume, decisions)` returning a standalone `ResumeExtraction` clone (accept/reject/custom edits for summary, skills, experience bullets by `(company, role)` with `experience[0]` fallback, and projects by name).
 
@@ -56,8 +57,10 @@ No external store (Redux/Zustand) is used; all workspace state lives in `useStat
 
 ## 4. API Client (`src/api/client.ts`)
 
-- **Base URL**: `VITE_API_URL` → else if hostname is not `localhost`/`127.0.0.1`, `https://skilltwin-api-hafc.onrender.com`, else `http://localhost:4000`.
-- **Auth attachment**: `setAuthTokenGetter(() => getToken())`. **Important inconsistency:** only auth/profile/resume/job/gap calls attach Bearer headers + `credentials: "include"`. All optimizer (except `rewriteResumeDraft` which sends Bearer without `credentials`), readiness, simulator, projects, github, and latex calls **omit** Bearer tokens and `credentials`.
+- **Base URL**:
+  - When running in Vite dev mode on `localhost` / `127.0.0.1` and `VITE_USE_REMOTE_API` is **not** `"true"`, uses `VITE_LOCAL_API_URL || "http://localhost:4000"` even when `VITE_API_URL` points to a deployed backend for production builds.
+  - Otherwise uses `VITE_API_URL` → fallback `"http://localhost:4000"` on localhost or `"https://skilltwin-api-hafc.onrender.com"` on non-local hosts.
+- **Auth attachment**: `setAuthTokenGetter(() => getToken())`. **Important inconsistency:** only auth/profile/resume/job/gap calls attach Bearer headers + `credentials: "include"`. `rewriteResumeDraft` and `getGithubContributions` attach Bearer headers without `credentials: "include"`. All other optimizer, readiness, simulator, projects, github, and latex calls **omit** Bearer tokens and `credentials`.
 - **No timeouts/retries** and **no Content-Type check** before `response.json()`.
 
 | Category | Exported Functions → Endpoint | Auth Header / `credentials` |
@@ -72,6 +75,7 @@ No external store (Redux/Zustand) is used; all workspace state lives in `useStat
 | Readiness | `evaluateReadiness`, `getLatestReadiness`* | **No / No** |
 | Simulator | `startInterviewSession`, `submitInterviewAnswer`, `completeInterviewSession`*, `getInterviewSession`, `getInterviewHistory`, `getLatestInterviewSession`* | **No / No** |
 | Projects | `getProjectRecommendations`, `getLatestProjectRecommendations`*, `generateProjectBlueprint`, `getProjectBlueprint`* | **No / No** |
+| GitHub | `getGithubContributions` (`GET /api/v1/github/contributions?username=`) | Bearer only (no `credentials`) + optional `x-github-token` |
 | GitHub | `connectGithub`, `compareGithubEvidence`*, `getGithubStatus`*, `getLatestGithubReport`*, `getGithubRepositories`*, `syncGithub`* | **No / No** |
 | LaTeX | `compileLatex`, `generateLatex`*, `getLatexStatus`* | **No / No** |
 
@@ -79,12 +83,14 @@ No external store (Redux/Zustand) is used; all workspace state lives in `useStat
 
 ---
 
-## 5. Complete Component Inventory (34 Components / 18 Folders)
+## 5. Complete Component Inventory (19 Core App Folders + UI Primitive Libraries)
+
+*(Additional installed UI/chart/effect libraries live in `ui/` [28 `.tsx`], `charts/` [38], `kokonutui/` [5], `aceternity/` [1], and `kibo-ui/` [0 `.tsx`].)*
 
 | Folder | Component | Role & Key Details |
 | --- | --- | --- |
 | `auth/` | `ClerkAuthPanel` | Wraps Clerk `<SignIn>` / `<SignUp>` in error boundary + `<ClerkLoading>` (8s slow warning) + `<ClerkFailed>` + diagnostics |
-| `auth/` | `LoginView`, `SignupView` | Standalone auth shells with logo, Back to Home, `ThemeToggle`, cross-link, `<ClerkAuthPanel>` |
+| `auth/` | `LoginView`, `SignupView` | Standalone auth shells using `SiteNavbar` (logo, Back to Home, `ThemeToggle`, cross-link) and `<ClerkAuthPanel>` |
 | `common/` | `Badge` | `.badge badge-${variant}` (**bug:** `primary`/`warning`/`info` lack CSS rules) |
 | `common/` | `Button` | `.btn` wrapper with `loading` spinner (`Loader2`) |
 | `common/` | `Card` | `.twin-panel` wrapper with optional `.panel-header` |
@@ -92,13 +98,17 @@ No external store (Redux/Zustand) is used; all workspace state lives in `useStat
 | `common/` | `LoadingState` | Centered spinner (**unused**) |
 | `common/` | `PipelineProgressBanner` | Asymptotic fake progress bar (6% → 94%) with stage captions |
 | `common/` | `ProgressBar` | Horizontal bar with hardcoded hex thresholds |
-| `common/` | `ThemeToggle` | 32×32 Sun/Moon button calling `toggleTheme(e)` |
+| `common/` | `SkillTwinLogo` | Geometric overlapping-square SVG logo + `SkillTwin` wordmark (`sm` / `md` / `lg`) matching `public/favicon.svg` |
+| `common/` | `ThemeToggle` | Tactile Eclipse pill switch (`58×32px`, sliding puck + eclipse mask, no `title` tooltip) calling `toggleTheme(e)` |
 | `layout/` | `Shell` | Combines `Sidebar`, mobile backdrop (Escape + body lock), `Header`, `<main class="content-container">`, and 5-tab mobile bottom nav |
 | `layout/` | `Header` | 56px sticky bar: mobile menu, status dot, role (mono), `ThemeToggle`, Reset, Clerk `<UserButton>` or fallback dropdown |
 | `layout/` | `Sidebar` | 256px desktop / 272px mobile slide-over, 12 nav routes + hidden `nav-jd-upload` button; hardcoded `v0.2` & `"Evidence Verified"` |
-| `landing/` | `LandingPage` | Marketing page with hero dossier preview (`SAMPLE_VERIFICATION_ROWS`), 5-step pipeline, 4 capabilities, verification section, footer legal links |
-| `legal/` | `PolicyPageView` | Privacy, Terms, Cookies, AI Transparency articles (dated Dec 2026) |
-| `dashboard/` | `DashboardView` | Cleanest token-styled view: readiness score breakdown, coverage, evidence tiers, top gaps, strengths/deficits, right-rail next actions (**critical Hooks bug** — see known issues) |
+| `layout/` | `SiteNavbar` | Shared floating frosted-glass navbar for Landing, Policies, Auth, and Public Twin, with fixed viewport-top `1.5px` scroll progress hairline and mobile drawer |
+| `landing/` | `LandingNavbar` | Landing-specific wrapper around `SiteNavbar` with pure-CSS sliding active pill (`800ms` scroll-spy lock), Sign In / Get Started CTAs, and mobile menu |
+| `landing/` | `LandingPage` | Marketing page with hero dossier preview, 5-step pipeline, interactive dual-pane Visual & LaTeX Studio (`#capabilities`), 5-tier proof inspector (`#verification-model`), numbered FAQ accordion (`#faq`), centered dotted Bottom CTA, and minimal footer (`#policies`). *(Note: 7 modular files in `landing/` — `LandingCapabilities.tsx`, `LandingFaq.tsx`, `LandingFooter.tsx`, `LandingHero.tsx`, `LandingPipeline.tsx`, `LandingVerification.tsx`, `landingData.ts` — are currently unused by `LandingPage.tsx`.)* |
+| `legal/` | `PolicyPageView` | Privacy, Terms, Cookies, AI Transparency articles (dated Dec 2026) using `SiteNavbar` |
+| `dashboard/` | `DashboardView` | Cleanest token-styled view: loading skeleton (`dashboard-loading-skeleton`), 4-step onboarding checklist (`dashboard-onboarding`), readiness score breakdown, coverage, evidence tiers, top gaps, strengths/deficits, right-rail next actions, and embedded `<GitHubContributionsCard />` (**critical Hooks bug** — see known issues) |
+| `github/` | `GitHubContributionsCard` | GitHub contribution activity heatmap card rendered inside `DashboardView`, backed by `skilltwin_github_contrib_cache_v1` stale-while-revalidate AJAX sync |
 | `resume/` | `ResumeUploadView` | 4-step stepper (step 4 unreachable), upload/paste tabs, live PDF iframe or raw text preview |
 | `resume/` | `ResumeStructuredView` | Structured entities vs raw text toggle |
 | `matrix/` | `SkillMatrixView` | KPI strip, 18 category tabs (with alias duplicates), search + 4 selects, 8-column table |
@@ -110,22 +120,22 @@ No external store (Redux/Zustand) is used; all workspace state lives in `useStat
 | `tailoring/` | `JobSpecificResumeView` | Two modes (`comparison` / `document`), inline summary/bullet/project/skill edits, direct `compileLatex` PDF download |
 | `simulator/` | `InterviewSimulatorView` | Session progress, Q&A flow, 4-dimension evaluation, history modal, final report transcript |
 | `projects/` | `ProjectRecommendationsView` | 3 expandable project cards + Blueprint modal (topology, API table, DB schema, copyable templates, checklist) |
-| `evidence/` | `EvidencePageView` | GitHub username + optional PAT form, discrepancy callouts, KPI cards, repo grid + drawer, cross-verification matrix |
+| `evidence/` | `EvidencePageView` | GitHub username + optional PAT form, discrepancy callouts, KPI cards, repo grid + drawer, cross-verification matrix (refactored to semantic dark-mode design tokens) |
 | `latex/` | `LatexStudioView` | Visual Editor + mounted Raw LaTeX `<textarea>` + AI Rewrite bar + live debounced PDF iframe + template/font/margin selectors + 1-page budget bar + Auto-Fit |
 | `profile/` | `ProfileView` | Profile edit, Public Twin settings (debounced handle check, 6 `role="switch"` toggles, 500-char pitch, share/preview), Clerk Account card |
-| `public/` | `PublicTwinView` | Unauthenticated `/@username` dossier + interactive Recruiter JD Matcher (3 `SAMPLE_JD_PRESETS`), category skill filter, projects |
+| `public/` | `PublicTwinView` | Unauthenticated `/@username` dossier using `SiteNavbar` + interactive Recruiter JD Matcher (3 `SAMPLE_JD_PRESETS`), category skill filter, projects |
 
 ---
 
 ## 6. Test Suite Summary (`apps/web/src/__tests__/`)
 
-7 files, **35 tests** (mocks `@clerk/react`):
-- `App.test.tsx` (14): landing/policy clean routing, login/signup flows, standalone views, empty states across 8 views, `PipelineProgressBanner`, `LatexStudioView` smoke test, cached auth redirect, mocked PDF Blob preview.
+7 files, **42 tests** (mocks `@clerk/react`):
+- `App.test.tsx` (20): landing/policy clean routing, login/signup flows, standalone views, empty states across views, `PipelineProgressBanner`, `LatexStudioView` smoke test, cached auth redirect, workspace auth loading transition (`workspace-auth-loading`), mocked PDF Blob preview.
 - `ClerkAuth.test.tsx` (4): Header dropdown/logout, `ProfileView` Clerk card, missing-key diagnostics, `decodeClerkFapiHost`/`getClerkKeyMode`.
 - `LatexStudio.test.tsx` (6): fields render, auto-compile & download, error log UI, template/font/margin switching, visual edit + `rewriteResumeDraft`, `buildEditedResumeDraft` unit test.
 - `PublicTwin.test.tsx` (3): dossier render, JD matcher flow, 404/private state.
 - `PublicTwinProfileSettings.test.tsx` (4): initial state, toggles/pitch, debounced availability check + save, `/@handle` copy link & preview.
 - `ThemeToggle.test.tsx` (2): light↔dark toggle & persistence, saved dark restore.
-- `WorkspaceCache.test.tsx` (2): save/restore/clear roundtrip, corrupt JSON recovery.
+- `WorkspaceCache.test.tsx` (3): save/restore/clear roundtrip, corrupt JSON recovery, GitHub contribution cache behavior.
 
 *(Notable test gaps: no tests for `DashboardView` with data, `SkillMatrixView`/`EvidenceDrawer`, `GapAnalysisView`, `JobAnalysisView`, `ResumeOptimizerView`, `JobSpecificResumeView`, `InterviewSimulatorView`, or `api/client.ts`.)*

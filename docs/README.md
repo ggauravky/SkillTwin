@@ -2,7 +2,7 @@
 
 > **Purpose:** This `docs/` folder is the single self-contained context source for **SkillTwin**. Any LLM or engineer starting work on this repository can read this folder instead of scanning the entire codebase to understand every package, API route, UI component, workflow, design token, and known caveat.
 >
-> **Last verified against commit:** `5323c93` (branch `feat/ui-updates` created from `main`).
+> **Last verified against commit:** `07ab957` on `main`.
 
 ---
 
@@ -12,6 +12,7 @@ Read the file(s) relevant to your task:
 
 | File | What it covers | Read when |
 | --- | --- | --- |
+| [WORKFLOW_ARCHITECTURE.svg](./WORKFLOW_ARCHITECTURE.svg) | **Visual system map** — all connected pages, client/Redis caches, API routes, contracts & external services in one diagram | Quick big-picture orientation |
 | [README.md](./README.md) | Product philosophy, monorepo map, tech stack, scripts, env vars, CI/CD, engineering rules | Always (start here) |
 | [ARCHITECTURE_AND_WORKFLOWS.md](./ARCHITECTURE_AND_WORKFLOWS.md) | Layered architecture + end-to-end traces of every user & system workflow (with Mermaid diagram) | Tracing data flow, adding features, refactoring |
 | [CONTRACTS.md](./CONTRACTS.md) | `@skilltwin/contracts` Zod schemas, TS types, legacy overlaps, and all 5 pure domain engines | Touching schemas, scoring, LaTeX gen, or API payloads |
@@ -70,10 +71,10 @@ SkillTwin/
 | Package | Runtime Stack | Tests (Vitest) |
 | --- | --- | --- |
 | `@skilltwin/contracts` | TypeScript `5.7.2`, Zod `3.24.1`, NodeNext ESM | 6 files, 24 tests |
-| `@skilltwin/api` | Node 22+, Express `4.21.2` (`@types/express` `^5.0.0`), `@clerk/express` `2.1.112`, `mongodb` `7.7.0`, `ioredis` `6.2.0`, `multer` `2.0.2`, `pdf-parse` `1.1.1`, `pino` `9.6.0`, `helmet` `8.0.0`, `cors` `2.8.5`, `express-rate-limit` `7.5.0`, `zod` `3.24.1`, `dotenv` `16.4.7`, `tsx` | 19 files, 159 `it`/`test` blocks |
-| `@skilltwin/web` | React `18.3.1`, Vite `6.0.7`, Tailwind CSS `3.4.17`, `@clerk/react` `6.22.4`, `lucide-react` `1.51.0`, Testing Library + `jsdom` `30.1.1` | 7 files, 35 tests |
+| `@skilltwin/api` | Node 22+, Express `4.21.2` (`@types/express` `^5.0.0`), `@clerk/express` `2.1.112`, `mongodb` `7.7.0`, `ioredis` `6.2.0`, `multer` `2.0.2`, `pdf-parse` `1.1.1`, `pino` `9.6.0`, `helmet` `8.0.0`, `cors` `2.8.5`, `express-rate-limit` `7.5.0`, `zod` `3.24.1`, `dotenv` `16.4.7`, `tsx` | 19 files, 162 `it`/`test` blocks |
+| `@skilltwin/web` | React `18.3.1`, Vite `6.0.7`, Tailwind CSS `3.4.17`, `@clerk/react` `6.22.4`, `motion` `15.0.3`, `lucide-react` `1.51.0`, Testing Library + `jsdom` `30.1.1` | 7 files, 42 tests |
 
-> **Note:** Test counts above are static counts from reading test files in `feat/ui-updates` at commit `5323c93` (not freshly executed in that audit).
+> **Note:** Test counts above are static counts from reading test files on `main` at commit `07ab957`.
 
 ---
 
@@ -124,7 +125,9 @@ Aliases: `GEMINI_APIKEY → GEMINI_API_KEY`, `PORT → API_PORT`, `VITE_CLERK_PU
 | `CLERK_PUBLISHABLE_KEY` | API | `""` (falls back to `VITE_CLERK_PUBLISHABLE_KEY`) |
 | `CLERK_SECRET_KEY` | API | `""` (when empty, `clerkAuthMiddleware` is a no-op) |
 | `CLERK_WEBHOOK_SIGNING_SECRET` | API | `""` (Svix verification for `POST /api/webhooks/clerk`) |
-| `VITE_API_URL` | Web | Falls back to `http://localhost:4000` on localhost/127.0.0.1, else `https://skilltwin-api-hafc.onrender.com` |
+| `VITE_API_URL` | Web | Production API base URL. In local Vite dev (`localhost`/`127.0.0.1`), defaults to `VITE_LOCAL_API_URL` / `http://localhost:4000` unless `VITE_USE_REMOTE_API=true`. |
+| `VITE_LOCAL_API_URL` | Web | Optional override for local dev API URL (default `http://localhost:4000`). |
+| `VITE_USE_REMOTE_API` | Web | Set `"true"` to force Vite dev mode to hit `VITE_API_URL` instead of local API. |
 | `VITE_CLERK_PUBLISHABLE_KEY` | Web | Vite also checks `CLERK_PUBLISHABLE_KEY` in `apps/web` and root env; if still missing at runtime, fetches `GET /api/v1/auth/config` |
 
 > **Drift warning:** `apps/api/.env.example` is outdated and lists unused legacy variables (`JWT_SECRET`, `COOKIE_SECRET`, `SMTP_*`, `EMAIL_FROM`, `GOOGLE_*`, `GITHUB_*`, `LINKEDIN_*`) while omitting Clerk and Redis keys. Trust root `.env.example` and `apps/api/src/config.ts`.
